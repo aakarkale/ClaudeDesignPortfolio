@@ -41,14 +41,14 @@ I'm a product manager, a data engineer, a startup enthusiast, a videographer, a 
 - [AlignMoney](https://alignmoney.vercel.app/): AI-powered personal finance with smart budgeting and intelligent investing.
 - [Archly AI](https://archly.dev/): LLM-powered voice interview coach with RAG and agentic capabilities.
 - [BioTracker](https://bio-tracker-rouge.vercel.app/): ML-powered health analytics hub for biomarker tracking and personalized insights.
-- [PhotoCloudCRM](https://photo-cloud-studio.replit.app/): AI-integrated photo business platform with built-in CRM workflows.
-- [Aura Focus AR](https://aura-focus.replit.app): AR smart glasses that pin voice reminders to real-world spots around your home — built for ADHD focus.
-- [Traffic Camera Alert](https://traffic-camera-alert.vercel.app/): Born from one expensive lesson at a notorious SF intersection.
 - [Potluck](https://potluck-hazel.vercel.app/): Share one link so everyone sees what’s on the table — no more six identical pasta salads.
 - [Been](https://been-lac.vercel.app/): Drop notes and reminders on the places that matter, then get gently nudged when you’re nearby.
 - [InterviewBrain](https://interview-brain-fawn.vercel.app/): Your applications, your stories, and AI mocks from your own materials — all wired into one brain that learns where you’re strong and where you’ll get caught!
 - [Hearth](https://home-energy-analytics.vercel.app/): Your bill tells you what you owe. Hearth tells you why.
 - [DealerCloud](https://www.dealercloud.com/): The marketing site I designed for DealerCloud, an automotive CRM on Salesforce which I also helped productize and ship.
+- [PhotoCloudCRM](https://photo-cloud-studio.replit.app/): AI-integrated photo business platform with built-in CRM workflows.
+- [Aura Focus AR](https://aura-focus.replit.app): AR smart glasses that pin voice reminders to real-world spots around your home — built for ADHD focus.
+- [Traffic Camera Alert](https://traffic-camera-alert.vercel.app/): Born from one expensive lesson at a notorious SF intersection.
 
 ## Skills
 
