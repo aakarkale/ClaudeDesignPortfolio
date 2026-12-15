@@ -147,8 +147,17 @@ export const AK_DATA = {
       url: 'https://home-energy-analytics.vercel.app/',
     },
     {
-      id: 'dealercloud',
+      id: 'openvsclosed',
       index: '08',
+      title: 'Open vs Closed',
+      oneLiner: 'Compare 550 open-weight and proprietary AI models side by side: independent benchmark scores, prices, speeds and specs.',
+      tags: ['AI Models', 'Benchmarks', 'Data Viz'],
+      accent: 'rgb(168,85,247)',
+      url: 'https://ai-models-compared.vercel.app/',
+    },
+    {
+      id: 'dealercloud',
+      index: '09',
       title: 'DealerCloud',
       oneLiner: 'The marketing site I designed for DealerCloud, an automotive CRM on Salesforce which I also helped productize and ship.',
       tags: ['CRM', 'Salesforce', 'Web Design'],
@@ -158,7 +167,7 @@ export const AK_DATA = {
     },
     {
       id: 'photocloud',
-      index: '09',
+      index: '10',
       title: 'PhotoCloudCRM',
       oneLiner: 'AI-integrated photo business platform with built-in CRM workflows.',
       tags: ['CRM', 'SaaS'],
@@ -167,7 +176,7 @@ export const AK_DATA = {
     },
     {
       id: 'aurafocus',
-      index: '10',
+      index: '11',
       title: 'Aura Focus AR',
       oneLiner: 'AR smart glasses that pin voice reminders to real-world spots around your home — built for ADHD focus.',
       tags: ['AR', 'Voice AI', 'ADHD'],
@@ -176,7 +185,7 @@ export const AK_DATA = {
     },
     {
       id: 'traffic',
-      index: '11',
+      index: '12',
       title: 'Traffic Camera Alert',
       oneLiner: 'Born from one expensive lesson at a notorious SF intersection.',
       tags: ['Real-time', 'Alerts'],
