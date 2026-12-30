@@ -2,6 +2,7 @@
 // Main entry — mounts the app
 // ====================================================================
 import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
 import { AK_DATA } from './data.js';
@@ -9,8 +10,10 @@ import { useTheme, useReveal, CustomCursor, Topbar, Hero, Footer } from './chrom
 import { navigationType, pickHeroMode } from './hero-modes.js';
 import { About, Work, Experience, Skills, TechReel, Contact } from './sections.jsx';
 import { initMotion } from './motion.js';
+import { initialView, saveView, osReducedMotion } from './view.js';
 import { buzz } from './haptics.js';
 import './easter-eggs.js';  // side-effect: sets window.initEasterEggs
+import { TypeLab } from './type-lab.jsx';  // preview builds only (see __PREVIEW__)
 
 // Lightweight haptic tap on every press of an interactive control —
 // theme toggle, nav links, hero CTAs, project cards, chips, etc. Routes
@@ -39,7 +42,7 @@ function useClickHaptics() {
 // scroll-up vs scroll-down — the old "seen-once Set" only fired the
 // first time, this re-fires on every land. Per-kind cooldown in
 // haptics.js (250ms) absorbs any boundary oscillation.
-function useSectionHaptics() {
+function useSectionHaptics(view) {
   useEffect(() => {
     const ids = ['about', 'work', 'experience', 'skills', 'contact'];
     let activeId = null;
@@ -55,11 +58,41 @@ function useSectionHaptics() {
     }, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
     ids.forEach((id) => { const el = document.getElementById(id); if (el) io.observe(el); });
     return () => io.disconnect();
+  }, [view]);
+}
+
+// Full view (scroll scenes) or quick view (calm, static). The two have very
+// different page heights, so a switch lands on the section being read.
+function useView() {
+  const [view, setView] = useState(() => {
+    const v = initialView();
+    document.documentElement.dataset.view = v;
+    return v;
+  });
+  const toggle = useCallback(() => {
+    const mid = window.innerHeight / 2;
+    const here = Array.from(document.querySelectorAll('main > section')).find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top <= mid && r.bottom > mid;
+    });
+    const swap = () => {
+      const next = document.documentElement.dataset.view === 'quick' ? 'full' : 'quick';
+      document.documentElement.dataset.view = next;
+      saveView(next);
+      flushSync(() => setView(next));
+      const target = here && document.getElementById(here.id);
+      if (target) target.scrollIntoView({ behavior: 'instant', block: 'start' });
+    };
+    if (document.startViewTransition) document.startViewTransition(swap);
+    else swap();
   }, []);
+  return [view, toggle];
 }
 
 function App() {
   const [theme, toggleTheme] = useTheme();
+  const [view, toggleView] = useView();
+  const full = view === 'full';
   const [konami, setKonami] = useState(false);
   const [konamiToast, setKonamiToast] = useState(false);
   const [lpToast, setLpToast] = useState('');
@@ -86,13 +119,13 @@ function App() {
   const data = AK_DATA;
 
   useReveal();
-  useSectionHaptics();
+  useSectionHaptics(view);
   useClickHaptics();
 
   // useLayoutEffect so GSAP stamps the hero entrance's initial state
   // before the browser's first paint — avoids the rest-position flash
   // that useEffect (post-paint) would let through.
-  useLayoutEffect(() => initMotion(), []);
+  useLayoutEffect(() => initMotion(), [view]);
 
   useEffect(() => {
     const seq = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
@@ -137,17 +170,19 @@ function App() {
       <Topbar
         theme={theme}
         onToggleTheme={toggleTheme}
+        view={view}
+        onToggleView={osReducedMotion() ? null : toggleView}
         onLogoLongPress={handleLongPress}
         onLogoHoverChange={setLogoHover}
       />
-      <main>
+      <main key={view}>
         <Hero theme={theme} data={data} heroMode={heroMode} showRefreshHint={landing} />
-        <About data={data} />
-        <Work data={data} projects={projectList} unlocked={konami} />
-        <Experience data={data} />
-        <Skills data={data} />
-        <TechReel data={data} />
-        <Contact data={data} />
+        <About data={data} full={full} />
+        <Work data={data} projects={projectList} unlocked={konami} full={full} />
+        <Experience data={data} full={full} />
+        <Skills data={data} full={full} />
+        <TechReel data={data} full={full} />
+        <Contact data={data} full={full} />
       </main>
       <Footer data={data} />
 
@@ -157,6 +192,7 @@ function App() {
       <div className={`lp-toast ${lpToast ? 'on' : ''}`}>
         {lpToast || 'Hi there 👋'}
       </div>
+      {__PREVIEW__ && <TypeLab />}
     </>
   );
 }

@@ -2,16 +2,16 @@
 // Motion layer — GSAP + ScrollTrigger + Lenis choreography.
 // Libraries are bundled (pinned npm versions — no runtime CDN), so the
 // page renders without waiting on third-party scripts. When reduced
-// motion is requested everything here bails and the existing .reveal
+// motion or the quick view is on, everything here bails and the existing .reveal
 // IntersectionObserver system takes over untouched.
 // ====================================================================
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { isCalm } from './view.js';
 
 export function initMotion() {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduced) {
+  if (isCalm()) {
     // No animation will run — just lift the CSS pre-hide.
     document.documentElement.classList.remove('pre-intro');
     // Tell the magnetic hero mode the title is settled (it never animates).
@@ -30,7 +30,13 @@ export function initMotion() {
   const raf = (time) => lenis.raf(time * 1000);
   gsap.ticker.add(raf);
   gsap.ticker.lagSmoothing(0);
-  killers.push(() => { gsap.ticker.remove(raf); lenis.destroy(); });
+  killers.push(() => {
+    gsap.ticker.remove(raf);
+    lenis.destroy();
+    document.documentElement.style.scrollBehavior = '';
+  });
+  // The scenes are measured before the web fonts land; measure again after.
+  if (document.fonts) document.fonts.ready.then(() => ScrollTrigger.refresh());
 
   const onClick = (e) => {
     const a = e.target.closest('a[href^="#"]');

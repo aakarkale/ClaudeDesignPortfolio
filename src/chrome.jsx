@@ -204,7 +204,7 @@ export function GyroPrompt() {
 }
 
 // ─── Topbar ──────────────────────────────────────────────────────────
-export function Topbar({ theme, onToggleTheme, onLogoLongPress, onLogoHoverChange }) {
+export function Topbar({ theme, onToggleTheme, view, onToggleView, onLogoLongPress, onLogoHoverChange }) {
   const pressTimer = useRef(null);
   const [pressing, setPressing] = useState(false);
 
@@ -240,7 +240,7 @@ export function Topbar({ theme, onToggleTheme, onLogoLongPress, onLogoHoverChang
       if (el) io.observe(el);
     });
     return () => io.disconnect();
-  }, []);
+  }, [view]);
 
   // Transparent over the hero backdrop at the top; frosted once scrolled.
   const [scrolled, setScrolled] = useState(false);
@@ -275,6 +275,12 @@ export function Topbar({ theme, onToggleTheme, onLogoLongPress, onLogoHoverChang
           <a href="#skills" className={active === 'skills' ? 'active' : ''}>Arsenal</a>
           <a href="#contact" className={active === 'contact' ? 'active' : ''}>Contact</a>
         </nav>
+        {onToggleView && (
+          <button className="theme-toggle view-toggle" onClick={onToggleView}
+                  title={view === 'full' ? 'Same content, no scroll scenes' : 'Bring the scroll scenes back'}>
+            {view === 'full' ? 'Quick view' : 'Full view'}
+          </button>
+        )}
         <button className="theme-toggle" onClick={onToggleTheme} aria-label="Toggle theme">
           <span className="swatch" />
           <span>{theme === 'dark' ? 'Night' : 'Day'}</span>

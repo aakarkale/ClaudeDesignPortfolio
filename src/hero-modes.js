@@ -11,11 +11,12 @@
 //   topo      — topographic contour field, cursor repels the lines
 //   spotlight — dark hero; cursor is a soft light revealing texture
 //
-// Everything degrades gracefully: prefers-reduced-motion paints one calm
-// static frame and skips loops/pointer reactivity; coarse pointers skip
+// Everything degrades gracefully: prefers-reduced-motion (or the quick
+// view) paints one calm static frame and skips loops/pointer reactivity; coarse pointers skip
 // cursor interaction (an ambient virtual pointer drives them instead).
 // No third-party libs required.
 // ====================================================================
+import { isCalm } from './view.js';
 
 // Per-refresh cycle order (same on desktop and mobile):
 // labyrinth → dots → topo → spotlight → (repeat).
@@ -60,7 +61,7 @@ export function pickHeroMode(navType, prev) {
 }
 
 // ── Shared helpers ────────────────────────────────────────────────────
-const prefersReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const prefersReduced = isCalm;
 const finePointer = () => window.matchMedia('(pointer: fine)').matches;
 const isDark = () => document.documentElement.getAttribute('data-theme') !== 'light';
 

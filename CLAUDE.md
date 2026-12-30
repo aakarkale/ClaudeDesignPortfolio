@@ -68,3 +68,16 @@ To change any of that content, edit `src/data.js` (or the generator), then run
 `npm run build` and commit the regenerated files. The public URL lives in
 `SITE_URL` at the top of the script; if the address ever changes, update it
 there and in the `og:`/`twitter:` tags in `index.html`.
+
+## Full view, quick view and preview builds
+
+The page has two views (`src/view.js`). **Full** renders the scroll scenes in
+`src/scenes.jsx` + `css/scenes.css`; **quick** renders the calm, static
+sections in `src/sections.jsx`. Visitors with reduced motion always get quick,
+and `?view=quick` links straight to it. Any content change must work in both;
+both read `src/data.js`.
+
+`npm run preview` builds a review copy into `_site/` for Vercel previews
+(`vercel.json`). It strips the analytics snippets, adds `noindex`, and turns on
+the font switcher in `src/type-lab.jsx` (`__PREVIEW__`), none of which reach
+the live build. Vercel never deploys `main`; the live site is GitHub Pages only.
