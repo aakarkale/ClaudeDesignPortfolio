@@ -317,6 +317,7 @@ section.has-sunset { overflow: hidden; }
   .type-lab select { max-width: 104px; padding: 6px 8px; font-size: 12px; }
 }
 /* Slanted glyphs lean past their box, where the gradient fill stops. */
+:is(.hero-word-accent, .contact-accent) { padding-right: 0.06em; }
 :root[data-font]:not([data-font='']) :is(.hero-word-accent, .contact-accent) { padding-right: 0.1em; }
 /* Per-pairing corrections: optical size, tracking and case. */
 :root[data-font='G'] { font-synthesis-weight: none; }

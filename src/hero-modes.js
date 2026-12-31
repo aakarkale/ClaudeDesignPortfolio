@@ -689,6 +689,7 @@ function initLabyrinth(host, canvas, ctx) {
   let topSafe = 0;        // y below the fixed topbar — keep ball/hole out of it
   let bandTop = 0;        // visible viewport band (host-local y) so the ball and
   let bandBottom = 1e9;   // hole always start above the fold, below the topbar
+  let slotRect = null;    // the photo frame, when the hero has one
   let ctaRects = [];      // CTA button boxes (host-local) — steer endpoints clear
   const measureBlocked = () => {
     const PAD = fine ? 22 : 14;
@@ -711,7 +712,7 @@ function initLabyrinth(host, canvas, ctx) {
         });
       }
     };
-    for (const sel of ['.hero-meta', '.hero-title', '.hero-sub', '.hero-actions', '.hero-scroll']) {
+    for (const sel of ['.hero-meta', '.hero-title', '.hero-sub', '.hero-actions', '.hero-scroll', '.hero-slot']) {
       section.querySelectorAll(sel).forEach((el) => {
         const flex = /flex/.test(getComputedStyle(el).display);
         if (flex && el.children.length) {
@@ -721,6 +722,9 @@ function initLabyrinth(host, canvas, ctx) {
         }
       });
     }
+    const slot = section.querySelector('.hero-slot');
+    const sr = slot && slot.getBoundingClientRect();
+    slotRect = sr ? { l: sr.left - hostR.left, r: sr.right - hostR.left, t: sr.top - hostR.top, b: sr.bottom - hostR.top } : null;
     const bar = document.querySelector('.topbar');
     topSafe = bar ? Math.max(0, bar.getBoundingClientRect().bottom - hostR.top + 6) : 0;
     // Visible band: below the topbar, above the fold — with a cell of
@@ -1233,9 +1237,13 @@ function initLabyrinth(host, canvas, ctx) {
           const label = fine ? 'S T E E R · S I N K  T H E  B A L L' : 'T I L T · S I N K  T H E  B A L L';
           // Clamp inside the canvas — start cells often hug a border.
           const tw = ctx.measureText(label).width;
-          const hx = Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, start.x));
+          let hx = Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, start.x));
           let hy = start.y - cell * 0.62 > topSafe + 12 ? start.y - cell * 0.62 : start.y + cell * 0.78;
           hy = Math.min(hy, H - 10);
+          // Never under the photo frame: slide out to the side the ball is on.
+          if (slotRect && hy > slotRect.t - 12 && hy < slotRect.b + 12 && hx + tw / 2 > slotRect.l - 14 && hx - tw / 2 < slotRect.r + 14) {
+            hx = start.x < (slotRect.l + slotRect.r) / 2 ? slotRect.l - 14 - tw / 2 : slotRect.r + 14 + tw / 2;
+          }
           ctx.fillText(label, hx, hy);
         }
       }

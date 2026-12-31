@@ -13,7 +13,9 @@ import { initMotion } from './motion.js';
 import { initialView, saveView, osReducedMotion } from './view.js';
 import { buzz } from './haptics.js';
 import './easter-eggs.js';  // side-effect: sets window.initEasterEggs
-import { TypeLab } from './type-lab.jsx';  // preview builds only (see __PREVIEW__)
+// Preview builds only (see __PREVIEW__):
+import { PreviewLab, useLab } from './preview-lab.jsx';
+import { HeroPhotos } from './hero-photos.jsx';
 
 // Lightweight haptic tap on every press of an interactive control —
 // theme toggle, nav links, hero CTAs, project cards, chips, etc. Routes
@@ -117,6 +119,8 @@ function App() {
     return { heroMode: mode, landing: nav !== 'reload' && nav !== 'back_forward' };
   });
   const data = AK_DATA;
+  const lab = __PREVIEW__ ? useLab() : null; // constant per build, so hook order is stable
+  const photoKind = __PREVIEW__ && lab.hero !== 'now' ? lab.hero : undefined;
 
   useReveal();
   useSectionHaptics(view);
@@ -176,7 +180,8 @@ function App() {
         onLogoHoverChange={setLogoHover}
       />
       <main key={view}>
-        <Hero theme={theme} data={data} heroMode={heroMode} showRefreshHint={landing} />
+        <Hero theme={theme} data={data} heroMode={heroMode} showRefreshHint={landing && !photoKind} photoKind={photoKind}
+          photos={__PREVIEW__ && photoKind ? <HeroPhotos key={photoKind} kind={photoKind} photos={lab.photos} theme={theme} /> : null} />
         <About data={data} full={full} />
         <Work data={data} projects={projectList} unlocked={konami} full={full} />
         <Experience data={data} full={full} />
@@ -192,7 +197,7 @@ function App() {
       <div className={`lp-toast ${lpToast ? 'on' : ''}`}>
         {lpToast || 'Hi there 👋'}
       </div>
-      {__PREVIEW__ && <TypeLab />}
+      {__PREVIEW__ && <PreviewLab lab={lab} />}
     </>
   );
 }

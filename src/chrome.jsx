@@ -410,7 +410,9 @@ function RefreshHint() {
   );
 }
 
-export function Hero({ theme, data, heroMode, showRefreshHint }) {
+// `photos` is an optional picture frame (see hero-photos.jsx), drawn over the
+// copy where the empty .hero-slot holds its place.
+export function Hero({ theme, data, heroMode, showRefreshHint, photos = null, photoKind }) {
   const [time, setTime] = useState(new Date());
   useEffect(() => {
     const i = setInterval(() => setTime(new Date()), 1000 * 30);
@@ -422,13 +424,17 @@ export function Hero({ theme, data, heroMode, showRefreshHint }) {
     } catch (e) { return '—'; }
   }, [time]);
 
+  // Photos take the space the backdrop plays in on narrow screens.
+  const crowded = !!photos && window.matchMedia('(max-width: 999px)').matches;
+
   return (
-    <section id="home" data-section="hero" data-screen-label="01 Hero">
-      <HeroBackdrop mode={heroMode} />
+    <section id="home" data-section="hero" data-screen-label="01 Hero" data-photos={photoKind}>
+      <div className="hero-stage">
+      {!crowded && <HeroBackdrop mode={heroMode} />}
       <div className="hero-wrap">
         <div className="hero-meta reveal">
           <div className="eyebrow">Available for the right problem</div>
-          <GyroPrompt />
+          {!crowded && <GyroPrompt />}
           <div className="hero-time">
             <span className="live-dot" /> SF · {sfTime}
           </div>
@@ -439,6 +445,8 @@ export function Hero({ theme, data, heroMode, showRefreshHint }) {
             ? <DarkHeroTitle split={false} />
             : <LightHeroTitle split={false} />}
         </h1>
+
+        {photos && <div className="hero-slot" />}
 
         <div className="hero-sub reveal">
           <p className="hero-tagline">{data.tagline}</p>
@@ -457,6 +465,8 @@ export function Hero({ theme, data, heroMode, showRefreshHint }) {
         </div>
 
         {showRefreshHint && <RefreshHint />}
+      </div>
+      {photos}
       </div>
     </section>
   );
