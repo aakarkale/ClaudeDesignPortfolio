@@ -30,5 +30,6 @@ html = strip(html, 'Umami', /<!-- Umami Cloud analytics -->\s*<script[^>]*><\/sc
 html = strip(html, 'Clarity', /<!-- Microsoft Clarity -->\s*<script[^>]*>[\s\S]*?<\/script>\s*/);
 html = html.replace('<meta charset="utf-8" />', '<meta charset="utf-8" />\n<meta name="robots" content="noindex, nofollow" />');
 html = html.replace('<link rel="stylesheet" href="css/scenes.css" />', '$&\n<link rel="stylesheet" href="css/hero-lab.css" />');
+cpSync('preview/photos', `${OUT}/photos`, { recursive: true }); // mock-up pictures, not part of the live site
 writeFileSync(`${OUT}/index.html`, html);
 console.log(`Preview built in ${OUT}/`);

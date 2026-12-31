@@ -1,10 +1,11 @@
 // ====================================================================
-// Photo hero — four mock-ups of a frame that slides through pictures.
+// Photo hero — mock-ups of a frame that slides through pictures. The first
+// four are here, eight more are in hero-photos-more.jsx.
 //   dots     halftone portrait; the cursor develops it, scroll drops it
 //   prints   a deck of prints; hover fans it, scroll deals it out
 //   window   slatted slider; hover ruffles it, scroll opens it full screen
 //   camera   a viewfinder; hover focuses, click shoots, scroll shuts the iris
-// All four share the timer, the picture picker and the pause button. In the
+// They all share the timer, the picture picker and the pause button. In the
 // quick view, or with reduced motion, each one is a plain still frame.
 // Preview builds only until one is chosen (see preview-lab.jsx).
 // ====================================================================
@@ -12,13 +13,11 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { isCalm } from './view.js';
 import { mountPhotoDots } from './photo-dots.js';
-
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ease = (t) => t * t * (3 - 2 * t);
-const alt = (k, n) => `Aakar Kale, photo ${k + 1} of ${n}`;
+import { alt, clamp01, ease, pic } from './hero-kit.js';
+import { Bubbles, Carousel, Film, Flip, Letters, Peel, Phone, Water } from './hero-photos-more.jsx';
 
 function Still({ photos, i }) {
-  return <img className="hp-img" src={photos[i].src} alt={alt(i, photos.length)} />;
+  return <img className="hp-img" {...pic(photos[i])} alt={alt(photos, i)} />;
 }
 
 // ─── 1 · Dots ───────────────────────────────────────────────────────
@@ -31,7 +30,7 @@ function Dots({ photos, i, theme, scroll, frame }) {
   useEffect(() => {
     fx.current = mountPhotoDots(canvas.current, frame.current, photo.current, { light: theme === 'light' });
     if (!fx.current) { photo.current.classList.remove('hp-lens'); return undefined; }
-    fx.current.show(photo.current.src, true);
+    fx.current.show(photos[i], true);
     scroll.current.on = (p) => fx.current && fx.current.scroll(clamp01((p - 0.03) / 0.55));
     return () => { scroll.current.on = null; fx.current.destroy(); fx.current = null; };
   }, [theme]);
@@ -39,7 +38,7 @@ function Dots({ photos, i, theme, scroll, frame }) {
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     open.current = false;
-    if (fx.current) fx.current.show(photos[i].src);
+    if (fx.current) fx.current.show(photos[i]);
   }, [i, photos]);
 
   useEffect(() => {
@@ -62,7 +61,7 @@ function Dots({ photos, i, theme, scroll, frame }) {
 
   return (
     <>
-      <img ref={photo} className="hp-img hp-lens" src={photos[i].src} alt={alt(i, photos.length)} />
+      <img ref={photo} className="hp-img hp-lens" {...pic(photos[i])} alt={alt(photos, i)} />
       <canvas ref={canvas} className="hp-dots-canvas" aria-hidden="true" />
     </>
   );
@@ -129,7 +128,7 @@ function Prints({ photos, i, go, scroll, frame }) {
                  onAnimationEnd={() => setThrown(null)}
                  onPointerDown={(e) => down(e, k)} onPointerMove={move} onPointerUp={(e) => up(e, k)}
                  onPointerCancel={() => { const d = drag.current; drag.current = null; if (d) { d.el.style.transition = ''; d.el.style.translate = ''; d.el.style.rotate = ''; } }}>
-              <img src={ph.src} alt={p === 0 ? alt(k, n) : ''} draggable="false" />
+              <img {...pic(ph)} alt={p === 0 ? alt(photos, k) : ''} draggable="false" />
               <span className="hp-card-label">{ph.label}</span>
             </div>
           </div>
@@ -181,19 +180,19 @@ function Window({ photos, i, scroll, frame }) {
 
   return (
     <>
-    <div className="hp-slats" role="img" aria-label={alt(i, photos.length)}>
+    <div className="hp-slats" role="img" aria-label={alt(photos, i)}>
       {Array.from({ length: SLATS }, (_, k) => (
         <div key={k} className="hp-slat" ref={(el) => { slats.current[k] = el; }} style={{ '--k': k, '--n': SLATS, '--dir': k % 2 ? -1 : 1 }}>
           <div className="hp-slat-in">
-            {was !== null && was !== i && photos[was] && <img key={`o${was}-${i}`} className="is-out" src={photos[was].src} alt="" />}
-            <img key={`i${i}`} className={was === null ? '' : 'is-in'} src={photos[i].src} alt="" />
+            {was !== null && was !== i && photos[was] && <img key={`o${was}-${i}`} className="is-out" {...pic(photos[was])} alt="" />}
+            <img key={`i${i}`} className={was === null ? '' : 'is-in'} {...pic(photos[i])} alt="" />
           </div>
         </div>
       ))}
     </div>
     <div className="hp-wall" ref={wall} aria-hidden="true">
       {photos.map((ph, k) => (
-        <div key={k} className={k === i ? 'is-now' : Math.abs(k - i) > 1 ? 'is-far' : ''}><img src={ph.src} alt="" /></div>
+        <div key={k} className={k === i ? 'is-now' : Math.abs(k - i) > 1 ? 'is-far' : ''}><img {...pic(ph)} alt="" /></div>
       ))}
     </div>
     </>
@@ -256,9 +255,9 @@ function Camera({ photos, i, go, scroll, frame }) {
   return (
     <div className="hp-cam" onPointerMove={(e) => e.pointerType === 'mouse' && aim(e)} onPointerLeave={() => { delete frame.current.dataset.aim; }} onClick={shoot}>
       <div className="hp-cam-lens" ref={lens}>
-        {was !== null && was !== i && photos[was] && <img key={`o${was}-${i}`} className="hp-img is-out" src={photos[was].src} alt="" />}
-        <img key={`i${i}`} className={`hp-img hp-cam-base${was === null ? '' : ' is-in'}`} src={photos[i].src} alt={alt(i, photos.length)} />
-        <img className="hp-img hp-cam-sharp" src={photos[i].src} alt="" />
+        {was !== null && was !== i && photos[was] && <img key={`o${was}-${i}`} className="hp-img is-out" {...pic(photos[was])} alt="" />}
+        <img key={`i${i}`} className={`hp-img hp-cam-base${was === null ? '' : ' is-in'}`} {...pic(photos[i])} alt={alt(photos, i)} />
+        <img className="hp-img hp-cam-sharp" {...pic(photos[i])} alt="" />
       </div>
       <div className="hp-cam-ui" aria-hidden="true">
         <span className="hp-cam-rec"><i />REC <b ref={clock}>00:00:00</b></span>
@@ -271,7 +270,12 @@ function Camera({ photos, i, go, scroll, frame }) {
   );
 }
 
-const SCENES = { dots: Dots, prints: Prints, window: Window, camera: Camera };
+const SCENES = {
+  dots: Dots, prints: Prints, window: Window, camera: Camera,
+  letters: Letters, water: Water, film: Film, phone: Phone, carousel: Carousel, flip: Flip, peel: Peel, bubbles: Bubbles,
+};
+// These hold the page still (sticky, see hero-lab.css) while they open up.
+const HOLDS = ['window', 'letters'];
 
 // The frame itself sits beside the hero copy, not inside it: the copy fades
 // as you scroll and the pictures must not. An empty .hero-slot in the copy
@@ -303,10 +307,11 @@ export function HeroPhotos({ kind, photos, theme }) {
     };
     place();
     const ro = new ResizeObserver(place);
-    ro.observe(stage); ro.observe(stage.querySelector('.hero-wrap')); ro.observe(stage.querySelector('.hero-slot'));
-    ro.observe(stage.querySelector('.hero-title'));
+    // Anything in the copy that changes size, padding included, moves the slot.
+    const wrap = stage.querySelector('.hero-wrap');
+    [stage, wrap, ...wrap.children].forEach((el) => ro.observe(el, { box: 'border-box' }));
     return () => ro.disconnect();
-  }, []);
+  }, [theme]);
 
   useEffect(() => {
     if (calm) return undefined;
@@ -315,7 +320,7 @@ export function HeroPhotos({ kind, photos, theme }) {
       root.current.toggleAttribute('data-away', self.progress > 0.12);
     };
     const st = ScrollTrigger.create({
-      trigger: '#home', start: 0, end: kind === 'window' ? 'bottom bottom' : 'bottom top', onUpdate: tell, onRefresh: tell,
+      trigger: '#home', start: 0, end: HOLDS.includes(kind) ? 'bottom bottom' : 'bottom top', onUpdate: tell, onRefresh: tell,
     });
     const id = requestAnimationFrame(() => ScrollTrigger.refresh());
     return () => { cancelAnimationFrame(id); st.kill(); };

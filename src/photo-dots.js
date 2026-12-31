@@ -1,6 +1,6 @@
 // ====================================================================
 // Photo dots — a picture drawn as a halftone grid on a stage-sized canvas.
-//   show(src)   the old picture streams out one side, the new one in
+//   show(photo) the old picture streams out one side, the new one in
 //   lens        dots part around the cursor, over the real photo below
 //   scroll(p)   dots let go of the frame and fall, bottom row first
 // The dots are WebGL points, moved in the vertex shader, so twenty thousand of
@@ -72,7 +72,7 @@ export function mountPhotoDots(canvas, frame, photo, { light }) {
   gl.uniform3f(U.ink, tone, tone, tone);
 
   let W = 0, H = 0, fx = 0, fy = 0, fw = 0, fh = 0, cell = 5, cols = 0, rows = 0;
-  let from = null, to = null, img = null, t0 = 0, turning = false;
+  let from = null, to = null, img = null, look = 0.5, t0 = 0, turning = false;
   let lx = 0, ly = 0, R = 0, targetR = 0, fall = 0;
   let raf = 0, last = 0, alive = true, token = 0;
 
@@ -82,14 +82,14 @@ export function mountPhotoDots(canvas, frame, photo, { light }) {
     setSizes(both);
   }
 
-  function sample(image) {
+  function sample(image, x) {
     const c = document.createElement('canvas');
     c.width = cols; c.height = rows;
     const g = c.getContext('2d', { willReadFrequently: true });
     const iw = image.naturalWidth || 4, ih = image.naturalHeight || 5;
     const k = Math.max(cols / iw, rows / ih);
     g.imageSmoothingQuality = 'high';
-    g.drawImage(image, (cols - iw * k) / 2, (rows - ih * k) * FOCUS_Y, iw * k, ih * k);
+    g.drawImage(image, (cols - iw * k) * x, (rows - ih * k) * FOCUS_Y, iw * k, ih * k);
     const d = g.getImageData(0, 0, cols, rows).data;
     const lum = new Float32Array(cols * rows);
     for (let i = 0; i < lum.length; i++) lum[i] = (0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]) / 255;
@@ -146,7 +146,7 @@ export function mountPhotoDots(canvas, frame, photo, { light }) {
     setCells(cells); setRnd(rnd);
     gl.uniform4f(U.box, fx, fy, fw, fh); gl.uniform2f(U.stage, W, H); gl.uniform2f(U.grid, cols, rows);
     gl.uniform1f(U.cell, cell); gl.uniform1f(U.dpr, dpr);
-    if (img) to = sample(img);
+    if (img) to = sample(img, look);
     pair();
     wake();
   }
@@ -155,12 +155,12 @@ export function mountPhotoDots(canvas, frame, photo, { light }) {
   resize();
 
   return {
-    show(src, instant) {
+    show({ src, x = 0.5 }, instant) {
       const mine = ++token, next = new Image();
       next.onload = () => {
         if (!alive || mine !== token) return;
-        img = next;
-        if (cols) { from = to; to = sample(next); pair(); }
+        img = next; look = x;
+        if (cols) { from = to; to = sample(next, look); pair(); }
         turning = !!from && !instant; t0 = performance.now();
         wake();
       };

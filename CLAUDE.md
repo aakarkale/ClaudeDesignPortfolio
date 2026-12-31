@@ -79,6 +79,7 @@ both read `src/data.js`.
 
 `npm run preview` builds a review copy into `_site/` for Vercel previews
 (`vercel.json`). It strips the analytics snippets, adds `noindex`, and turns on
-the options bar in `src/preview-lab.jsx` (`__PREVIEW__`): font pairings, and the
-photo hero mock-ups in `src/hero-photos.jsx` + `css/hero-lab.css`
-(`?hero=dots|prints|window|camera|now`). None of that reaches the live build. Vercel never deploys `main`; the live site is GitHub Pages only.
+the options bar in `src/preview-lab.jsx` (`__PREVIEW__`): font pairings, and
+twelve photo hero mock-ups (`?hero=<name>`, names in `HEROES`) in
+`src/hero-photos.jsx`, `src/hero-photos-more.jsx` + `css/hero-lab.css`. Their
+pictures are in `preview/photos/`, listed in `src/hero-library.js`. None of that reaches the live build. Vercel never deploys `main`; the live site is GitHub Pages only.

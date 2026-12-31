@@ -1,14 +1,21 @@
 // ====================================================================
 // Preview lab — the bar that switches mock-ups on review builds: which
-// photo hero, which font pairing, and your own pictures in place of the
-// stand-ins. Chosen pictures are read in the browser and never uploaded.
-// `?hero=dots|prints|window|camera|now` links straight to one.
+// photo hero, which pictures slide through it, and which font pairing.
+// Pictures added with the button are read in the browser, never uploaded.
+// `?hero=<name>` links straight to one (the names are the keys of HEROES).
 // ====================================================================
-import React, { useCallback, useEffect, useState } from 'react';
-import { placeholders } from './hero-placeholders.js';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { library as allPhotos, PICKED } from './hero-library.js';
 import { TypeLab } from './type-lab.jsx';
 
-const HEROES = { dots: '1 · Dots', prints: '2 · Prints', window: '3 · Window', camera: '4 · Camera', now: 'Current hero' };
+const HEROES = {
+  dots: '1 · Dots', prints: '2 · Prints', window: '3 · Window', camera: '4 · Camera',
+  letters: '5 · Letters', water: '6 · Water', film: '7 · Film', phone: '8 · Phone',
+  carousel: '9 · Carousel', flip: '10 · Flip board', peel: '11 · Peel', bubbles: '12 · Bubbles',
+  now: 'Current hero',
+};
+const KINDS = Object.keys(HEROES);
+const MOST = 7; // more than this and the smaller bubbles run out of room
 
 export function useLab() {
   const [hero, setHeroState] = useState(() => {
@@ -18,27 +25,52 @@ export function useLab() {
     } catch (e) {}
     return 'dots';
   });
-  const [photos, setPhotos] = useState(placeholders);
-  const [own, setOwn] = useState(false);
+  const [library, setLibrary] = useState(allPhotos);
+  const [picked, setPicked] = useState(() => {
+    try {
+      const ids = JSON.parse(sessionStorage.getItem('ak_hero_photos') || '[]').filter((id) => allPhotos().some((ph) => ph.id === id));
+      if (ids.length) return ids;
+    } catch (e) {}
+    return PICKED;
+  });
   const setHero = useCallback((v) => {
     try { sessionStorage.setItem('ak_hero_lab', v); } catch (e) {}
     setHeroState(v);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
-  const addPhotos = useCallback((files) => {
-    const list = Array.from(files).filter((f) => f.type.startsWith('image/')).slice(0, 7);
-    if (!list.length) return;
-    setPhotos(list.map((f) => ({ src: URL.createObjectURL(f), label: '' })));
-    setOwn(true);
+  const pick = useCallback((ids) => {
+    try { sessionStorage.setItem('ak_hero_photos', JSON.stringify(ids)); } catch (e) {}
+    setPicked(ids);
   }, []);
-  return { hero, setHero, photos, addPhotos, own };
+  // Tapping a picture adds it at the end or takes it out; one always stays.
+  const toggle = (id) => {
+    if (!picked.includes(id)) { if (picked.length < MOST) pick([...picked, id]); } else if (picked.length > 1) pick(picked.filter((p) => p !== id));
+  };
+  const addPhotos = (files) => {
+    const list = Array.from(files).filter((f) => f.type.startsWith('image/')).slice(0, MOST)
+      .map((f, k) => ({ id: `own-${Date.now()}-${k}`, label: '', src: URL.createObjectURL(f) }));
+    if (!list.length) return;
+    setLibrary((all) => [...all, ...list]);
+    pick(list.map((ph) => ph.id));
+  };
+  const photos = useMemo(() => picked.map((id) => library.find((ph) => ph.id === id)), [picked, library]);
+  return { hero, setHero, library, picked, photos, set: picked.join(), toggle, addPhotos };
 }
 
 export function PreviewLab({ lab }) {
   const [open, setOpen] = useState(() => window.innerWidth > 640);
   useEffect(() => { document.documentElement.dataset.lab = lab.hero; }, [lab.hero]);
+  const [choosing, setChoosing] = useState(false);
+  const root = useRef(null);
+  useEffect(() => { // the picker covers part of the hero, so a tap outside or Escape puts it away
+    if (!choosing) return undefined;
+    const away = (e) => { if (e.key === 'Escape' || (e.type === 'pointerdown' && !root.current.contains(e.target))) setChoosing(false); };
+    window.addEventListener('pointerdown', away); window.addEventListener('keydown', away);
+    return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', away); };
+  }, [choosing]);
+  const step = (d) => lab.setHero(KINDS[(KINDS.indexOf(lab.hero) + d + KINDS.length) % KINDS.length]);
   return (
-    <div className={`lab${open ? ' is-open' : ''}`}>
+    <div ref={root} className={`lab${open ? ' is-open' : ''}`}>
       <button type="button" className="lab-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? 'Close' : 'Try options'}</button>
       <div className="lab-body" hidden={!open}>
           <label className="type-lab"><span>Hero</span>
@@ -46,11 +78,28 @@ export function PreviewLab({ lab }) {
               {Object.entries(HEROES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
+          <div className="lab-step">
+            <button type="button" aria-label="Previous hero" onClick={() => step(-1)}>‹</button>
+            <button type="button" aria-label="Next hero" onClick={() => step(1)}>›</button>
+          </div>
           <TypeLab />
-          <label className="lab-photos">
-            <input type="file" accept="image/*" multiple onChange={(e) => lab.addPhotos(e.target.files)} />
-            {lab.own ? 'Change photos' : 'Add your photos'}
-          </label>
+          <button type="button" className="lab-photos" aria-expanded={choosing} onClick={() => setChoosing((v) => !v)}>Photos ({lab.picked.length})</button>
+          {choosing && (
+            <div className="lab-picker">
+              <p>Tap to add or remove, up to {MOST}. They slide in the order you tap them.</p>
+              <div className="lab-thumbs">
+                {lab.library.map((ph) => {
+                  const at = lab.picked.indexOf(ph.id);
+                  return (
+                    <button key={ph.id} type="button" className="lab-thumb" aria-pressed={at >= 0} aria-label={ph.label || 'Your photo'} title={ph.label} onClick={() => lab.toggle(ph.id)}>
+                      <img src={ph.src} alt="" />{at >= 0 && <b>{at + 1}</b>}
+                    </button>
+                  );
+                })}
+                <label className="lab-thumb lab-upload">Add more<input type="file" accept="image/*" multiple onChange={(e) => { lab.addPhotos(e.target.files); setChoosing(false); }} /></label>
+              </div>
+            </div>
+          )}
       </div>
     </div>
   );

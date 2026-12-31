@@ -181,7 +181,7 @@ function App() {
       />
       <main key={view}>
         <Hero theme={theme} data={data} heroMode={heroMode} showRefreshHint={landing && !photoKind} photoKind={photoKind}
-          photos={__PREVIEW__ && photoKind ? <HeroPhotos key={photoKind} kind={photoKind} photos={lab.photos} theme={theme} /> : null} />
+          photos={__PREVIEW__ && photoKind ? <HeroPhotos key={`${photoKind} ${lab.set}`} kind={photoKind} photos={lab.photos} theme={theme} /> : null} />
         <About data={data} full={full} />
         <Work data={data} projects={projectList} unlocked={konami} full={full} />
         <Experience data={data} full={full} />

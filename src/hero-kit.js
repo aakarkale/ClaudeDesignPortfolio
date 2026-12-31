@@ -1,0 +1,44 @@
+// Small helpers shared by the photo hero mock-ups.
+export const clamp01 = (v) => Math.max(0, Math.min(1, v));
+export const ease = (t) => t * t * (3 - 2 * t);
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const mod = (a, n) => ((a % n) + n) % n;
+export const chase = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-dt * rate));
+export const alt = (photos, k) => photos[k].alt || `Aakar Kale, photo ${k + 1} of ${photos.length}`;
+// Props for an <img>: the file, and where to look when the crop is narrow.
+export const pic = ({ src, x = 0.5, face = [0.5, 0.3] }) => ({
+  src, style: { '--px': `${x * 100}%`, '--fx': face[0], '--fy': face[1] },
+});
+
+// The index nearest to `cur` that shows photo i of n, so loops turn the short way.
+export const nearestTurn = (cur, i, n) => {
+  let d = mod(i - cur, n);
+  if (d > n / 2) d -= n;
+  return cur + d;
+};
+
+// Runs step(dt, now) every frame until it returns false; wake() starts it again.
+export function loop(step) {
+  let raf = 0, last = 0, on = true;
+  const tick = (now) => {
+    raf = 0;
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
+    if (step(dt, now) && on) raf = requestAnimationFrame(tick);
+  };
+  return {
+    wake() { if (!raf && on) { last = performance.now(); raf = requestAnimationFrame(tick); } },
+    stop() { on = false; cancelAnimationFrame(raf); },
+  };
+}
+
+// An image cropped to a w × h canvas the way object-fit: cover does, with the
+// same focus point the CSS uses for faces.
+export function crop(image, w, h, x = 0.5) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  const g = c.getContext('2d');
+  const iw = image.naturalWidth || 4, ih = image.naturalHeight || 5, k = Math.max(c.width / iw, c.height / ih);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(image, (c.width - iw * k) * x, (c.height - ih * k) * 0.3, iw * k, ih * k);
+  return c;
+}
