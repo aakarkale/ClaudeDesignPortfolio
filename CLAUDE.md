@@ -84,4 +84,7 @@ the options bar in `src/preview-lab.jsx` (`__PREVIEW__`): font pairings, and
 `src/hero-photos.jsx`, `src/hero-photos-{more,objects,toys,papers,screens}.jsx` +
 `css/hero-lab.css`; shared gestures are in `src/hero-hooks.js`. Their pictures
 are in `preview/photos/` (cut-outs in `cut/`, optional; two fonts in `preview/fonts/`), listed in
-`src/hero-library.js`. None of that reaches the live build. Vercel never deploys `main`; the live site is GitHub Pages only.
+`src/hero-library.js`. It also offers 15 page-long backgrounds (`?bg=<name>`, names in
+`SCENES` in `src/backdrops.jsx`): one fixed canvas behind the whole page, run by
+`src/backdrop-kit.js`, with the scenes in `src/backdrops-{sky,play,ground}.js`.
+None of that reaches the live build. Vercel never deploys `main`; the live site is GitHub Pages only.

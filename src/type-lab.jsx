@@ -56,7 +56,12 @@ export function TypeLab() {
 
   useEffect(() => {
     const root = document.documentElement;
-    try { sessionStorage.setItem('ak_font', pair); } catch (e) {}
+    try {
+      sessionStorage.setItem('ak_font', pair);
+      const u = new URL(window.location.href);
+      if (pair) u.searchParams.set('font', pair); else u.searchParams.delete('font');
+      window.history.replaceState(window.history.state, '', u);
+    } catch (e) {}
     root.dataset.font = pair;
     if (!pair) {
       VARS.forEach((v) => root.style.removeProperty(v));

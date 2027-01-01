@@ -430,7 +430,7 @@ export function Hero({ theme, data, heroMode, showRefreshHint, photos = null, ph
   return (
     <section id="home" data-section="hero" data-screen-label="01 Hero" data-photos={photoKind}>
       <div className="hero-stage">
-      {!crowded && <HeroBackdrop mode={heroMode} />}
+      {!crowded && heroMode && <HeroBackdrop mode={heroMode} />}
       <div className="hero-wrap">
         <div className="hero-meta reveal">
           <div className="eyebrow">Available for the right problem</div>

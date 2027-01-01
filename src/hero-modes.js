@@ -63,10 +63,10 @@ export function pickHeroMode(navType, prev) {
 // ── Shared helpers ────────────────────────────────────────────────────
 const prefersReduced = isCalm;
 const finePointer = () => window.matchMedia('(pointer: fine)').matches;
-const isDark = () => document.documentElement.getAttribute('data-theme') !== 'light';
+export const isDark = () => document.documentElement.getAttribute('data-theme') !== 'light';
 
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const rgbOf = (name, fb) => {
+export const rgbOf = (name, fb) => {
   const m = cssVar(name).match(/(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
   return m ? [+m[1], +m[2], +m[3]] : fb;
 };
@@ -137,7 +137,7 @@ function loopWhileVisible(host, frame) {
 // swipe feels intentional. Only runs while the hero is on-screen; skipped
 // entirely under reduced motion.
 
-function ambientDriver(host, onMove) {
+export function ambientDriver(host, onMove) {
   if (prefersReduced()) return () => {};
   const t0 = performance.now();
 

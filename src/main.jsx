@@ -16,6 +16,7 @@ import './easter-eggs.js';  // side-effect: sets window.initEasterEggs
 // Preview builds only (see __PREVIEW__):
 import { PreviewLab, useLab } from './preview-lab.jsx';
 import { HeroPhotos } from './hero-photos.jsx';
+import { Backdrop } from './backdrops.jsx';
 
 // Lightweight haptic tap on every press of an interactive control —
 // theme toggle, nav links, hero CTAs, project cards, chips, etc. Routes
@@ -179,8 +180,9 @@ function App() {
         onLogoLongPress={handleLongPress}
         onLogoHoverChange={setLogoHover}
       />
+      {__PREVIEW__ && lab.backdrop && <Backdrop key={`${lab.backdrop} ${view}`} kind={lab.backdrop} />}
       <main key={view}>
-        <Hero theme={theme} data={data} heroMode={heroMode} showRefreshHint={landing && !photoKind} photoKind={photoKind}
+        <Hero theme={theme} data={data} heroMode={__PREVIEW__ ? (lab.backdrop ? null : lab.mode || heroMode) : heroMode} showRefreshHint={landing && !photoKind} photoKind={photoKind}
           photos={__PREVIEW__ && photoKind ? <HeroPhotos key={`${photoKind} ${lab.set}`} kind={photoKind} photos={lab.photos} theme={theme} /> : null} />
         <About data={data} full={full} />
         <Work data={data} projects={projectList} unlocked={konami} full={full} />
