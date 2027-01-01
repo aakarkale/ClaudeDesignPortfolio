@@ -80,8 +80,8 @@ both read `src/data.js`.
 `npm run preview` builds a review copy into `_site/` for Vercel previews
 (`vercel.json`). It strips the analytics snippets, adds `noindex`, and turns on
 the options bar in `src/preview-lab.jsx` (`__PREVIEW__`): font pairings, and
-22 photo hero mock-ups (`?hero=<name>`, names in `HEROES`) in
-`src/hero-photos.jsx`, `src/hero-photos-{more,objects,toys}.jsx` +
+32 photo hero mock-ups (`?hero=<name>`, names in `HEROES`) in
+`src/hero-photos.jsx`, `src/hero-photos-{more,objects,toys,papers,screens}.jsx` +
 `css/hero-lab.css`; shared gestures are in `src/hero-hooks.js`. Their pictures
-are in `preview/photos/` (cut-outs in `cut/`, optional), listed in
+are in `preview/photos/` (cut-outs in `cut/`, optional; two fonts in `preview/fonts/`), listed in
 `src/hero-library.js`. None of that reaches the live build. Vercel never deploys `main`; the live site is GitHub Pages only.

@@ -14,6 +14,8 @@ const HEROES = {
   carousel: '9 · Carousel', flip: '10 · Flip board', peel: '11 · Peel', bubbles: '12 · Bubbles',
   badge: '13 · Badge', magazine: '14 · Magazine', pass: '15 · Boarding pass', card: '16 · Trading card', cube: '17 · Puzzle cube',
   tv: '18 · TV', record: '19 · Record', drone: '20 · Drone', desktop: '21 · Retro desktop', globe: '22 · Snow globe',
+  wallet: '23 · Wallet', passport: '24 · Passport', postcard: '25 · Postcard', receipt: '26 · Receipt', booth: '27 · Photo booth',
+  call: '28 · Incoming call', snake: '29 · Snake', player: '30 · Music player', paint: '31 · Paint', board: '32 · Sprint board',
   now: 'Current hero',
 };
 const KINDS = /* @__PURE__ */ Object.keys(HEROES);

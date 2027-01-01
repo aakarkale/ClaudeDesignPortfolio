@@ -177,7 +177,7 @@ export function Magazine({ photos, i, go, scroll, frame, theme, projects = 12 })
 }
 
 // ─── 15 · Boarding pass ─────────────────────────────────────────────
-const BARS = Array.from({ length: 46 }, (_, k) => 1 + ((k * 7 + 3) % 5) * 0.7);
+const BARS = /* @__PURE__ */ Array.from({ length: 46 }, (_, k) => 1 + ((k * 7 + 3) % 5) * 0.7);
 function PassTop({ photo, no, label }) {
   return (
     <div className="hp-pass-top">

@@ -8,30 +8,10 @@
 //   globe    a snow globe; shake it, scroll lets the snow out
 // ====================================================================
 import React, { useEffect, useRef, useState } from 'react';
-import { alt, chase, clamp01, crop, ease, lerp, mod, nearestTurn, pic } from './hero-kit.js';
-import { box, local, swiped, useCopyFade, useDrag, useLoop, useScroll } from './hero-hooks.js';
+import { alt, chase, clamp01, crop, dpr, ease, lerp, mod, nearestTurn, pic, rnd, spots, two } from './hero-kit.js';
+import { box, local, swiped, useCopyFade, useDrag, useImages, useLoop, useScroll } from './hero-hooks.js';
 
 const view = () => window.innerHeight;
-const two = (k) => String(k + 1).padStart(2, '0');
-const dpr = (most) => Math.min(most, window.devicePixelRatio || 1);
-// The same "random" number every time for the same pair.
-const rnd = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.545; return v - Math.floor(v); };
-// Centres for m things in the hero: one row, or two on a phone.
-const spots = (m, W, narrow) => Array.from({ length: m }, (_, k) => {
-  const first = narrow && m > 3 ? m >> 1 : m, row = k < first ? 0 : 1, cols = row ? m - first : first;
-  return { x: (((row ? k - first : k) + 0.5) / cols) * W, row, rows: first < m ? 2 : 1, wide: W / Math.max(first, m - first) };
-});
-// Loads the pictures once and calls back as each one arrives.
-function useImages(photos, field, done) {
-  const images = useRef([]);
-  useEffect(() => {
-    let live = true;
-    images.current = [];
-    photos.forEach((ph, k) => { if (!ph[field]) return; const im = new Image(); im.onload = () => { if (live) { images.current[k] = im; done(k); } }; im.src = ph[field]; });
-    return () => { live = false; };
-  }, [photos]);
-  return images;
-}
 
 // ─── 18 · TV ────────────────────────────────────────────────────────
 const SETS = 10;

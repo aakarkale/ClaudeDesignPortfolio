@@ -103,3 +103,15 @@ export function useCopyFade(frame) {
     wrap.current.style.filter = v > 0 ? `opacity(${(1 - clamp01(v)).toFixed(3)})` : '';
   };
 }
+
+// Loads the pictures once and calls back as each one arrives.
+export function useImages(photos, field, done) {
+  const images = useRef([]);
+  useEffect(() => {
+    let live = true;
+    images.current = [];
+    photos.forEach((ph, k) => { if (!ph[field]) return; const im = new Image(); im.onload = () => { if (live) { images.current[k] = im; done(k); } }; im.src = ph[field]; });
+    return () => { live = false; };
+  }, [photos]);
+  return images;
+}
