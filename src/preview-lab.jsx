@@ -12,9 +12,11 @@ const HEROES = {
   dots: '1 · Dots', prints: '2 · Prints', window: '3 · Window', camera: '4 · Camera',
   letters: '5 · Letters', water: '6 · Water', film: '7 · Film', phone: '8 · Phone',
   carousel: '9 · Carousel', flip: '10 · Flip board', peel: '11 · Peel', bubbles: '12 · Bubbles',
+  badge: '13 · Badge', magazine: '14 · Magazine', pass: '15 · Boarding pass', card: '16 · Trading card', cube: '17 · Puzzle cube',
+  tv: '18 · TV', record: '19 · Record', drone: '20 · Drone', desktop: '21 · Retro desktop', globe: '22 · Snow globe',
   now: 'Current hero',
 };
-const KINDS = Object.keys(HEROES);
+const KINDS = /* @__PURE__ */ Object.keys(HEROES);
 const MOST = 7; // more than this and the smaller bubbles run out of room
 
 export function useLab() {

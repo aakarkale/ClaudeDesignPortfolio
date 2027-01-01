@@ -9,42 +9,11 @@
 //   peel      a pad of stickers; the corner follows the cursor, scroll strips it
 //   bubbles   one big, four small; they dodge the cursor, scroll pops them
 // ====================================================================
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { alt, chase, clamp01, ease, lerp, loop, mod, nearestTurn, pic } from './hero-kit.js';
+import React, { useEffect, useRef, useState } from 'react';
+import { alt, chase, clamp01, ease, lerp, mod, nearestTurn, pic } from './hero-kit.js';
+import { box, isMouse, local, useLoop, usePrevious, useScroll } from './hero-hooks.js';
 import { mountWater } from './photo-water.js';
 import { mountFlip } from './photo-flip.js';
-
-// A frame loop that always sees the latest props, and redraws on resize.
-function useLoop(frame, step) {
-  const latest = useRef(step); latest.current = step;
-  const ref = useRef(null);
-  if (!ref.current) ref.current = loop((dt, now) => latest.current(dt, now));
-  useEffect(() => {
-    const ro = new ResizeObserver(() => ref.current.wake());
-    ro.observe(frame.current); ro.observe(frame.current.parentElement);
-    return () => { ro.disconnect(); ref.current.stop(); };
-  }, []);
-  return ref.current.wake;
-}
-function useScroll(scroll, fn) {
-  const latest = useRef(fn); latest.current = fn;
-  useEffect(() => {
-    scroll.current.on = (p) => latest.current(p);
-    return () => { scroll.current.on = null; };
-  }, []);
-}
-function usePrevious(i) {
-  const [was, setWas] = useState(null);
-  const prev = useRef(i);
-  useLayoutEffect(() => { if (prev.current !== i) setWas(prev.current); prev.current = i; }, [i]);
-  return was;
-}
-const isMouse = (e) => e.pointerType === 'mouse';
-const box = (frame) => {
-  const f = frame.current, host = f.parentElement;
-  return { fx: f.offsetLeft, fy: f.offsetTop, fw: f.offsetWidth, fh: f.offsetHeight, W: host.clientWidth, H: host.clientHeight };
-};
-const local = (e, frame) => { const r = frame.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 
 // ─── 5 · Letters ────────────────────────────────────────────────────
 // Every corner is [x, y, x when open, y when open] in a unit box, so a letter

@@ -1,6 +1,7 @@
 // ====================================================================
 // Photo hero — mock-ups of a frame that slides through pictures. The first
-// four are here, eight more are in hero-photos-more.jsx.
+// four are here; the rest are in hero-photos-more.jsx (5 to 12),
+// hero-photos-objects.jsx (13 to 17) and hero-photos-toys.jsx (18 to 22).
 //   dots     halftone portrait; the cursor develops it, scroll drops it
 //   prints   a deck of prints; hover fans it, scroll deals it out
 //   window   slatted slider; hover ruffles it, scroll opens it full screen
@@ -15,6 +16,8 @@ import { isCalm } from './view.js';
 import { mountPhotoDots } from './photo-dots.js';
 import { alt, clamp01, ease, pic } from './hero-kit.js';
 import { Bubbles, Carousel, Film, Flip, Letters, Peel, Phone, Water } from './hero-photos-more.jsx';
+import { Badge, Card, Cube, Magazine, Pass } from './hero-photos-objects.jsx';
+import { Desktop, Drone, Globe, Record, Tv } from './hero-photos-toys.jsx';
 
 function Still({ photos, i }) {
   return <img className="hp-img" {...pic(photos[i])} alt={alt(photos, i)} />;
@@ -273,9 +276,10 @@ function Camera({ photos, i, go, scroll, frame }) {
 const SCENES = {
   dots: Dots, prints: Prints, window: Window, camera: Camera,
   letters: Letters, water: Water, film: Film, phone: Phone, carousel: Carousel, flip: Flip, peel: Peel, bubbles: Bubbles,
+  badge: Badge, magazine: Magazine, pass: Pass, card: Card, cube: Cube, tv: Tv, record: Record, drone: Drone, desktop: Desktop, globe: Globe,
 };
 // These hold the page still (sticky, see hero-lab.css) while they open up.
-const HOLDS = ['window', 'letters'];
+const HOLDS = ['window', 'letters', 'magazine', 'tv'];
 
 // The frame itself sits beside the hero copy, not inside it: the copy fades
 // as you scroll and the pictures must not. An empty .hero-slot in the copy
@@ -328,7 +332,7 @@ export function HeroPhotos({ kind, photos, theme }) {
 
   const Scene = calm ? Still : SCENES[kind];
   return (
-    <div ref={root} className={`hp hp-${calm ? 'still' : kind}`} data-playing={playing || undefined}>
+    <div ref={root} className={`hp hp-in-${calm ? 'still' : kind}`} data-playing={playing || undefined}>
       <div ref={frame} className="hp-frame" data-cursor={kind === 'prints' ? 'on' : undefined}>
         <Scene photos={photos} i={at} go={go} theme={theme} scroll={scroll} frame={frame} />
       </div>
