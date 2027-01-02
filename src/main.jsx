@@ -7,15 +7,17 @@ import { createRoot } from 'react-dom/client';
 
 import { AK_DATA } from './data.js';
 import { useTheme, useReveal, CustomCursor, Topbar, Hero, Footer } from './chrome.jsx';
-import { navigationType, pickHeroMode } from './hero-modes.js';
+import { HeroPhotos } from './hero-photos.jsx';
+import { photos } from './hero-library.js';
+import { pickLook } from './rotation.js';
+import { Scenery } from './scenery.jsx';
 import { About, Work, Experience, Skills, TechReel, Contact } from './sections.jsx';
 import { initMotion } from './motion.js';
 import { initialView, saveView, osReducedMotion } from './view.js';
 import { buzz } from './haptics.js';
 import './easter-eggs.js';  // side-effect: sets window.initEasterEggs
-// Preview builds only (see __PREVIEW__):
+// The prototype only (see __PREVIEW__):
 import { PreviewLab, useLab } from './preview-lab.jsx';
-import { HeroPhotos } from './hero-photos.jsx';
 import { Backdrop } from './backdrops.jsx';
 
 // Lightweight haptic tap on every press of an interactive control —
@@ -100,28 +102,18 @@ function App() {
   const [konamiToast, setKonamiToast] = useState(false);
   const [lpToast, setLpToast] = useState('');
   const [logoHover, setLogoHover] = useState(false);
-  // Hero "experience": a fresh landing always opens on the labyrinth, and
-  // each refresh advances one step (labyrinth → dots → topo → spotlight →
-  // repeat) — see pickHeroMode. Decided synchronously in the initializer
-  // so the right mode mounts on the first render: no flicker, no double
-  // init. `landing` gates the one-time "refresh for a new background" hint.
-  const [{ heroMode, landing }] = useState(() => {
-    const nav = navigationType();
-    let prev = null;
-    try { prev = sessionStorage.getItem('ak_hero_mode_tab'); } catch (e) {}
-    const mode = pickHeroMode(nav, prev);
-    try { sessionStorage.setItem('ak_hero_mode_tab', mode); } catch (e) {}
-    // Retire the old keys: a counter in localStorage outlived every visit,
-    // which is what parked returning visitors mid-cycle.
-    try {
-      localStorage.removeItem('ak_hero_mode');
-      localStorage.removeItem('ak_hero_mode_v2');
-    } catch (e) {}
-    return { heroMode: mode, landing: nav !== 'reload' && nav !== 'back_forward' };
+  // The hero and the fonts change on every refresh (see rotation.js). Decided
+  // before the first render, so nothing flickers. `landing` gates the one-time
+  // "refresh for a new look" hint. The prototype picks with its options bar.
+  const [look] = useState(() => {
+    if (__PREVIEW__) return null;
+    const l = pickLook();
+    document.documentElement.dataset.font = l.font;
+    return l;
   });
   const data = AK_DATA;
   const lab = __PREVIEW__ ? useLab() : null; // constant per build, so hook order is stable
-  const photoKind = __PREVIEW__ ? lab.hero : undefined;
+  const shown = __PREVIEW__ ? lab : { ...look, photos, set: '' };
 
   useReveal();
   useSectionHaptics(view);
@@ -156,8 +148,7 @@ function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Long-press the logo → just the friendly easter-egg toast. (Hero
-  // experiences now cycle on every page refresh, not via this gesture.)
+  // Long-press the logo → just the friendly easter-egg toast.
   const handleLongPress = useCallback(() => {
     setLpToast('Hi there 👋 · thanks for the squeeze');
     buzz('unlock');
@@ -180,10 +171,10 @@ function App() {
         onLogoLongPress={handleLongPress}
         onLogoHoverChange={setLogoHover}
       />
-      {__PREVIEW__ && <Backdrop key={`${lab.bg} ${view}`} kind={lab.bg} />}
+      {__PREVIEW__ ? <Backdrop key={`${lab.bg} ${view}`} kind={lab.bg} /> : <Scenery view={view} />}
       <main key={view}>
-        <Hero theme={theme} data={data} heroMode={__PREVIEW__ ? null : heroMode} showRefreshHint={landing && !photoKind} photoKind={photoKind}
-          photos={__PREVIEW__ && photoKind ? <HeroPhotos key={`${photoKind} ${lab.set}`} kind={photoKind} photos={lab.photos} theme={theme} /> : null} />
+        <Hero theme={theme} data={data} kind={shown.hero} showRefreshHint={!__PREVIEW__ && look.landing}
+          photos={<HeroPhotos key={`${shown.hero} ${shown.set}`} kind={shown.hero} photos={shown.photos} theme={theme} />} />
         <About data={data} full={full} />
         <Work data={data} projects={projectList} unlocked={konami} full={full} />
         <Experience data={data} full={full} />

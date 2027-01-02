@@ -1,12 +1,12 @@
 // ====================================================================
-// Backdrop engine (preview builds only). One fixed canvas runs behind the
-// whole page, so a background that starts in the hero carries on through
-// every section. Each scene (backdrops-*.js) is
+// Backdrop engine. One fixed canvas runs behind the whole page, so a
+// background that starts in the hero carries on through every section. Each
+// scene (backdrops-*.js) is
 //   (s) => ({ frame(c, s), layout?(s), press?(x, y, s), steps? })
 // `frame` returns false when nothing is moving, and the loop sleeps until
 // the pointer, the scroll or the theme wakes it.
 // ====================================================================
-import { ambientDriver, isDark, rgbOf } from './hero-modes.js';
+import { ambientDriver, isDark, rgbOf } from './ambient.js';
 
 export const TAU = /* @__PURE__ */ (() => Math.PI * 2)();
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -54,7 +54,7 @@ const CLEAR = [0, 0, -40, 34, -40, 48];
 const DARK = [[255, 221, 85], [255, 122, 89], [174, 134, 232], [86, 170, 255], [112, 214, 160]];
 const LIGHT = [[222, 150, 16], [222, 84, 56], [126, 92, 200], [34, 112, 202], [38, 146, 98]];
 const LEDGES = '.hp-frame, .hero-title .hero-line, .hero-mag-title, main h2, .hero-actions .btn, .panel, .wc-card';
-const BUSY = 'a, button, input, select, textarea, label, [role="button"], .hp-frame, .lab, .topbar';
+const BUSY = 'a, button, input, select, textarea, label, [role="button"], .hp-frame, .lab, .scenery, .topbar';
 
 // Text blocks, each as a Range so the box hugs the words, not the column.
 function readText(root) {

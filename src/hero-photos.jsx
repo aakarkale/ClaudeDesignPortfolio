@@ -1,11 +1,11 @@
 // ====================================================================
-// Photo hero — the shortlisted mock-ups of a frame that slides through
-// pictures. This is the shell they share: the timer, the picture picker and
-// the pause button. The scenes are in hero-photos-more.jsx (letters, film),
-// hero-photos-objects.jsx (badge, boarding pass) and hero-photos-toys.jsx
-// (drone, desktop, paint). In the quick view, or with reduced motion, each
-// one is a plain still frame.
-// Preview builds only until one is chosen (see preview-lab.jsx).
+// Photo heroes — a frame that slides through pictures. This is the shell they
+// share: the timer, the picture picker and the pause button. The scenes are in
+// hero-photos-more.jsx (film, letters), hero-photos-objects.jsx (badge,
+// boarding pass) and hero-photos-toys.jsx (paint, drone, desktop). In the
+// quick view, or with reduced motion, each one is a plain still frame.
+// The live site takes turns with four (see rotation.js); the prototype has
+// all seven.
 // ====================================================================
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -19,8 +19,10 @@ function Still({ photos, i }) {
   return <img className="hp-img" {...pic(photos[i])} alt={alt(photos, i)} />;
 }
 
-const SCENES = { letters: Letters, film: Film, badge: Badge, pass: Pass, drone: Drone, desktop: Desktop, paint: Paint };
-// These hold the page still (sticky, see hero-lab.css) while they open up.
+const SCENES = __PREVIEW__
+  ? { letters: Letters, film: Film, badge: Badge, pass: Pass, drone: Drone, desktop: Desktop, paint: Paint }
+  : { film: Film, badge: Badge, pass: Pass, paint: Paint };
+// These hold the page still (sticky, see hero.css) while they open up.
 const HOLDS = ['letters', 'paint'];
 
 // The frame itself sits beside the hero copy, not inside it: the copy fades

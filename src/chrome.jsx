@@ -2,7 +2,6 @@
 // Chrome + Hero + shared components (ES module)
 // ====================================================================
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { createHeroFX } from './hero-modes.js';
 
 // ─── Theme hook ──────────────────────────────────────────────────────
 export function useTheme() {
@@ -291,71 +290,37 @@ export function Topbar({ theme, onToggleTheme, view, onToggleView, onLogoLongPre
 }
 
 // ─── Hero ────────────────────────────────────────────────────────────
-// One-time caption telling a new visitor the hero backdrop changes on
-// refresh. Rendered only on a fresh landing (after a refresh they've found
+// One-time caption telling a new visitor the hero changes on refresh. Rendered only on a fresh landing (after a refresh they've found
 // it): it fades in once the hero entrance has settled, holds, then fades
 // out and unmounts. The clock starts only while the tab is visible, so a
 // site opened in a background tab still shows it when it's looked at.
-// Decorative, so aria-hidden; it sits outside the blocks the labyrinth
-// measures, so the maze never routes around it.
+// Decorative, so aria-hidden.
 const HINT_DELAY = 2600, HINT_HOLD = 5200, HINT_FADE = 700;
 
-// Where the pill shows, decided against the real layout just before it
-// fades in. Its CSS home (bottom-right, level with the scroll cue; under
-// the CTAs on phones) can fall below the fold on short laptops, with the
-// taller light-theme title, or on small phones. So each candidate must sit
-// on the first screen, below the nav, and clear of the copy and buttons:
-//   wide screens — the CSS home, else lifted to the bottom of the screen
-//                  (the right of the column is empty below the title)
-//   phones       — centered in the gap between tagline and CTAs, else
-//                  just above the CTAs, else just below them
-// If the hero's own copy overflows the first screen and nothing fits, it
-// falls back to the home spot (on phones, centered in the strip under the
-// CTAs) and RefreshHint waits for that to be scrolled into view.
-// Returns a hero-wrap-local top in px, or null to keep the CSS home.
+// Where the pill shows, decided against the real layout just before it fades
+// in. Phones keep the CSS home, under the buttons. Wider screens try theirs,
+// bottom left and level with the scroll cue, then the bottom of the screen;
+// either way it must be on the first screen and clear of everything else.
+// Returns a hero-stage-local top in px, or null for the CSS home, where
+// RefreshHint waits for it to be scrolled into view.
 function placeRefreshHint(el) {
-  const wrap = el.offsetParent;
-  if (!wrap) return null;
+  const stage = el.offsetParent;
+  if (!stage || window.matchMedia('(max-width: 640px)').matches) return null;
   const lift = el.style.transform;
   el.style.transform = 'none';                 // measure without the lift-in offset
   const me = el.getBoundingClientRect();
   el.style.transform = lift;
-  const W = wrap.getBoundingClientRect();
-  const nav = document.querySelector('.topbar');
-  const minTop = Math.max(W.top, nav ? nav.getBoundingClientRect().bottom : 0) + 8;
-  const maxBottom = Math.min(window.innerHeight, W.bottom) - 8;
-
-  // Obstacles: tight per-line boxes for the copy, whole boxes for controls.
-  const blocks = [];
-  const add = (r) => { if (r.width > 1 && r.height > 1) blocks.push(r); };
-  let subBottom = -Infinity;
-  wrap.querySelectorAll('.hero-title, .hero-sub').forEach((n) => {
-    const range = document.createRange();
-    range.selectNodeContents(n);
-    for (const r of range.getClientRects()) {
-      add(r);
-      if (n.classList.contains('hero-sub')) subBottom = Math.max(subBottom, r.bottom);
-    }
-  });
-  const ctas = Array.from(wrap.querySelectorAll('.hero-actions .btn'), (n) => n.getBoundingClientRect());
-  ctas.forEach(add);
-  wrap.querySelectorAll('.hero-meta > *, .hero-scroll').forEach((n) => add(n.getBoundingClientRect()));
-
-  const CLEAR = 10;
-  const fits = (t) => t >= minTop && t + me.height <= maxBottom && !blocks.some((r) =>
+  const W = stage.getBoundingClientRect();
+  const maxBottom = Math.min(window.innerHeight, W.bottom) - 8, CLEAR = 10;
+  const blocks = Array.from(
+    document.querySelectorAll('.hero-title, .hero-sub, .hero-actions .btn, .hero-scroll, .hero-dock, .hp-frame, .hp-bar, .scenery .sc-row'),
+    (n) => n.getBoundingClientRect(),
+  ).filter((r) => r.width > 1 && r.height > 1);
+  const fits = (t) => t + me.height <= maxBottom && !blocks.some((r) =>
     me.left < r.right + CLEAR && r.left - CLEAR < me.right &&
     t < r.bottom + CLEAR && r.top - CLEAR < t + me.height);
-
-  const phone = window.matchMedia('(max-width: 640px)').matches && ctas.length > 0;
-  const ctaTop = phone ? Math.min(...ctas.map((r) => r.top)) : 0;
-  const ctaBottom = phone ? Math.max(...ctas.map((r) => r.bottom)) : 0;
-  const tries = phone
-    ? [(subBottom + ctaTop - me.height) / 2, ctaTop - 14 - me.height, ctaBottom + 12]
-    : [me.top, maxBottom - me.height];
-  for (const t of tries) {
-    if (Number.isFinite(t) && fits(t)) return Math.abs(t - me.top) < 0.5 ? null : Math.round(t - W.top);
-  }
-  return phone ? Math.round((ctaBottom + W.bottom - me.height) / 2 - W.top) : null;
+  const t = [me.top, maxBottom - me.height].find(fits);
+  return t === undefined || Math.abs(t - me.top) < 0.5 ? null : Math.round(t - W.top);
 }
 
 function RefreshHint() {
@@ -405,14 +370,14 @@ function RefreshHint() {
         <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
         <path d="M21 3v5h-5" />
       </svg>
-      Refresh for a new background
+      Refresh for a new look
     </div>
   );
 }
 
-// `photos` is an optional picture frame (see hero-photos.jsx), drawn over the
-// copy where the empty .hero-slot holds its place.
-export function Hero({ theme, data, heroMode, showRefreshHint, photos = null, photoKind }) {
+// `photos` is the picture frame (see hero-photos.jsx), drawn over the copy
+// where the empty .hero-slot holds its place, and `kind` says which one.
+export function Hero({ theme, data, kind, showRefreshHint, photos }) {
   const [time, setTime] = useState(new Date());
   useEffect(() => {
     const i = setInterval(() => setTime(new Date()), 1000 * 30);
@@ -424,13 +389,12 @@ export function Hero({ theme, data, heroMode, showRefreshHint, photos = null, ph
     } catch (e) { return '—'; }
   }, [time]);
 
-  // Photos take the space the backdrop plays in on narrow screens.
-  const crowded = !!photos && window.matchMedia('(max-width: 999px)').matches;
+  // Next to the photos, narrow screens have no room for the tilt prompt.
+  const crowded = window.matchMedia('(max-width: 999px)').matches;
 
   return (
-    <section id="home" data-section="hero" data-screen-label="01 Hero" data-photos={photoKind}>
+    <section id="home" data-section="hero" data-screen-label="01 Hero" data-photos={kind}>
       <div className="hero-stage">
-      {!crowded && heroMode && <HeroBackdrop mode={heroMode} />}
       <div className="hero-wrap">
         <div className="hero-meta reveal">
           <div className="eyebrow">Available for the right problem</div>
@@ -441,12 +405,10 @@ export function Hero({ theme, data, heroMode, showRefreshHint, photos = null, ph
         </div>
 
         <h1 className="hero-title reveal">
-          {theme === 'dark'
-            ? <DarkHeroTitle split={false} />
-            : <LightHeroTitle split={false} />}
+          {theme === 'dark' ? <DarkHeroTitle /> : <LightHeroTitle />}
         </h1>
 
-        {photos && <div className="hero-slot" />}
+        <div className="hero-slot" />
 
         <div className="hero-sub reveal">
           <p className="hero-tagline">{data.tagline}</p>
@@ -463,76 +425,35 @@ export function Hero({ theme, data, heroMode, showRefreshHint, photos = null, ph
           <span className="hero-scroll-line" />
           <span className="hero-scroll-label">scroll</span>
         </div>
-
-        {showRefreshHint && <RefreshHint />}
       </div>
+      <div className="hero-dock" />
+      {showRefreshHint && <RefreshHint />}
       {photos}
       </div>
     </section>
   );
 }
 
-// ─── HeroBackdrop — swappable hero "experience" (see hero-modes.js) ───
-// Renders one shared <canvas>; createHeroFX owns the active effect and
-// swaps it whenever `mode` changes. Fully cleans up on unmount.
-function HeroBackdrop({ mode }) {
-  const hostRef = useRef(null);
-  const fxRef = useRef(null);
-
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const canvas = host.querySelector('canvas');
-    fxRef.current = createHeroFX(host, canvas);
-    fxRef.current.setMode(mode);
-    return () => { if (fxRef.current) fxRef.current.destroy(); fxRef.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (fxRef.current) fxRef.current.setMode(mode);
-  }, [mode]);
-
-  return (
-    <div ref={hostRef} className="hero-backdrop" aria-hidden="true">
-      <canvas className="hero-topo" />
-    </div>
-  );
-}
-
-// Render a word's text as either a plain string or per-letter spans (the
-// latter only while the magnetic hero mode is active). Keeping the split
-// in React — rather than mutating the DOM from the FX layer — means React
-// owns these nodes and won't clobber them on re-render.
-function wordContent(text, split) {
-  if (!split) return text;
-  return [...text].map((ch, i) =>
-    ch === ' '
-      ? ' '
-      : <span key={i} className="hero-letter">{ch}</span>
-  );
-}
-
-function DarkHeroTitle({ split }) {
+function DarkHeroTitle() {
   return (
     <>
       <span className="hero-line">
-        <span className="hero-word">{wordContent('Aakar', split)}</span>{' '}
-        <span className="hero-word hero-word-accent">{wordContent('Kale', split)}</span>
+        <span className="hero-word">Aakar</span>{' '}
+        <span className="hero-word hero-word-accent">Kale</span>
       </span>
       <span className="hero-line hero-line-sub">
-        <span className="hero-word-ghost">{wordContent('Senior Product Manager,', split)}</span>
+        <span className="hero-word-ghost">Senior Product Manager,</span>
         <br />
-        <span className="hero-word-ghost">{wordContent('shipping with clarity.', split)}</span>
+        <span className="hero-word-ghost">shipping with clarity.</span>
       </span>
     </>
   );
 }
 
-function LightHeroTitle({ split }) {
+function LightHeroTitle() {
   return (
     <>
-      <span className="hero-line hero-mag-title">{wordContent('Aakar Kale', split)}</span>
+      <span className="hero-line hero-mag-title">Aakar Kale</span>
       <span className="hero-line hero-mag-sub">Senior Product Manager</span>
     </>
   );

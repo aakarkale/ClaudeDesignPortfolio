@@ -6,7 +6,7 @@
 // copying it shares the exact mix. Names are the keys of HEROES and BACKS.
 // ====================================================================
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { library as allPhotos, PICKED } from './hero-library.js';
+import { photos as chosen, more } from './hero-library.js';
 import { TypeLab } from './type-lab.jsx';
 
 // The shortlists. The numbers are the ones they were first shown with.
@@ -26,6 +26,8 @@ const saved = (param, key, all, first) => {
 const keep = (param, key, v) => {
   try { sessionStorage.setItem(key, v); const u = new URL(window.location.href); u.searchParams.set(param, v); window.history.replaceState(window.history.state, '', u); } catch (e) {}
 };
+const allPhotos = () => [...chosen, ...more()];
+const PICKED = /* @__PURE__ */ chosen.map((ph) => ph.id);
 const MOST = 7; // more than this and the pictures get too small on a phone
 
 export function useLab() {
