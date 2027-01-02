@@ -2,15 +2,23 @@
 // Main entry — mounts the app
 // ====================================================================
 import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
 import { AK_DATA } from './data.js';
 import { useTheme, useReveal, CustomCursor, Topbar, Hero, Footer } from './chrome.jsx';
-import { navigationType, pickHeroMode } from './hero-modes.js';
+import { HeroPhotos } from './hero-photos.jsx';
+import { photos } from './hero-library.js';
+import { pickLook } from './rotation.js';
+import { Scenery } from './scenery.jsx';
 import { About, Work, Experience, Skills, TechReel, Contact } from './sections.jsx';
 import { initMotion } from './motion.js';
+import { initialView, saveView, osReducedMotion } from './view.js';
 import { buzz } from './haptics.js';
 import './easter-eggs.js';  // side-effect: sets window.initEasterEggs
+// The prototype only (see __PREVIEW__):
+import { PreviewLab, useLab } from './preview-lab.jsx';
+import { Backdrop } from './backdrops.jsx';
 
 // Lightweight haptic tap on every press of an interactive control —
 // theme toggle, nav links, hero CTAs, project cards, chips, etc. Routes
@@ -39,7 +47,7 @@ function useClickHaptics() {
 // scroll-up vs scroll-down — the old "seen-once Set" only fired the
 // first time, this re-fires on every land. Per-kind cooldown in
 // haptics.js (250ms) absorbs any boundary oscillation.
-function useSectionHaptics() {
+function useSectionHaptics(view) {
   useEffect(() => {
     const ids = ['about', 'work', 'experience', 'skills', 'contact'];
     let activeId = null;
@@ -55,44 +63,66 @@ function useSectionHaptics() {
     }, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
     ids.forEach((id) => { const el = document.getElementById(id); if (el) io.observe(el); });
     return () => io.disconnect();
+  }, [view]);
+}
+
+// Full view (scroll scenes) or quick view (calm, static). The two have very
+// different page heights, so a switch lands on the section being read.
+function useView() {
+  const [view, setView] = useState(() => {
+    const v = initialView();
+    document.documentElement.dataset.view = v;
+    return v;
+  });
+  const toggle = useCallback(() => {
+    const mid = window.innerHeight / 2;
+    const here = Array.from(document.querySelectorAll('main > section')).find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top <= mid && r.bottom > mid;
+    });
+    const swap = () => {
+      const next = document.documentElement.dataset.view === 'quick' ? 'full' : 'quick';
+      document.documentElement.dataset.view = next;
+      saveView(next);
+      flushSync(() => setView(next));
+      const target = here && document.getElementById(here.id);
+      if (target) target.scrollIntoView({ behavior: 'instant', block: 'start' });
+    };
+    if (document.startViewTransition) document.startViewTransition(swap);
+    else swap();
   }, []);
+  return [view, toggle];
 }
 
 function App() {
   const [theme, toggleTheme] = useTheme();
+  const [view, toggleView] = useView();
+  const full = view === 'full';
   const [konami, setKonami] = useState(false);
   const [konamiToast, setKonamiToast] = useState(false);
   const [lpToast, setLpToast] = useState('');
   const [logoHover, setLogoHover] = useState(false);
-  // Hero "experience": a fresh landing always opens on the labyrinth, and
-  // each refresh advances one step (labyrinth → dots → topo → spotlight →
-  // repeat) — see pickHeroMode. Decided synchronously in the initializer
-  // so the right mode mounts on the first render: no flicker, no double
-  // init. `landing` gates the one-time "refresh for a new background" hint.
-  const [{ heroMode, landing }] = useState(() => {
-    const nav = navigationType();
-    let prev = null;
-    try { prev = sessionStorage.getItem('ak_hero_mode_tab'); } catch (e) {}
-    const mode = pickHeroMode(nav, prev);
-    try { sessionStorage.setItem('ak_hero_mode_tab', mode); } catch (e) {}
-    // Retire the old keys: a counter in localStorage outlived every visit,
-    // which is what parked returning visitors mid-cycle.
-    try {
-      localStorage.removeItem('ak_hero_mode');
-      localStorage.removeItem('ak_hero_mode_v2');
-    } catch (e) {}
-    return { heroMode: mode, landing: nav !== 'reload' && nav !== 'back_forward' };
+  // The hero and the fonts change on every refresh (see rotation.js). Decided
+  // before the first render, so nothing flickers. `landing` gates the one-time
+  // "refresh for a new look" hint. The prototype picks with its options bar.
+  const [look] = useState(() => {
+    if (__PREVIEW__) return null;
+    const l = pickLook();
+    document.documentElement.dataset.font = l.font;
+    return l;
   });
   const data = AK_DATA;
+  const lab = __PREVIEW__ ? useLab() : null; // constant per build, so hook order is stable
+  const shown = __PREVIEW__ ? lab : { ...look, photos, set: '' };
 
   useReveal();
-  useSectionHaptics();
+  useSectionHaptics(view);
   useClickHaptics();
 
   // useLayoutEffect so GSAP stamps the hero entrance's initial state
   // before the browser's first paint — avoids the rest-position flash
   // that useEffect (post-paint) would let through.
-  useLayoutEffect(() => initMotion(), []);
+  useLayoutEffect(() => initMotion(), [view]);
 
   useEffect(() => {
     const seq = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
@@ -118,8 +148,7 @@ function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Long-press the logo → just the friendly easter-egg toast. (Hero
-  // experiences now cycle on every page refresh, not via this gesture.)
+  // Long-press the logo → just the friendly easter-egg toast.
   const handleLongPress = useCallback(() => {
     setLpToast('Hi there 👋 · thanks for the squeeze');
     buzz('unlock');
@@ -137,17 +166,21 @@ function App() {
       <Topbar
         theme={theme}
         onToggleTheme={toggleTheme}
+        view={view}
+        onToggleView={osReducedMotion() ? null : toggleView}
         onLogoLongPress={handleLongPress}
         onLogoHoverChange={setLogoHover}
       />
-      <main>
-        <Hero theme={theme} data={data} heroMode={heroMode} showRefreshHint={landing} />
-        <About data={data} />
-        <Work data={data} projects={projectList} unlocked={konami} />
-        <Experience data={data} />
-        <Skills data={data} />
-        <TechReel data={data} />
-        <Contact data={data} />
+      {__PREVIEW__ ? <Backdrop key={`${lab.bg} ${view}`} kind={lab.bg} /> : <Scenery view={view} />}
+      <main key={view}>
+        <Hero theme={theme} data={data} kind={shown.hero} showRefreshHint={!__PREVIEW__ && look.landing}
+          photos={<HeroPhotos key={`${shown.hero} ${shown.set}`} kind={shown.hero} photos={shown.photos} theme={theme} />} />
+        <About data={data} full={full} />
+        <Work data={data} projects={projectList} unlocked={konami} full={full} />
+        <Experience data={data} full={full} />
+        <Skills data={data} full={full} />
+        <TechReel data={data} full={full} />
+        <Contact data={data} full={full} />
       </main>
       <Footer data={data} />
 
@@ -157,6 +190,7 @@ function App() {
       <div className={`lp-toast ${lpToast ? 'on' : ''}`}>
         {lpToast || 'Hi there 👋'}
       </div>
+      {__PREVIEW__ && <PreviewLab lab={lab} />}
     </>
   );
 }

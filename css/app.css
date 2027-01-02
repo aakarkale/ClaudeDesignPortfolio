@@ -110,8 +110,15 @@ body {
   --body-fg: var(--text-1);
 }
 
+/* The second font set the page takes turns with (rotation.js). */
+:root[data-font='A'] {
+  --font-head: 'Unbounded', system-ui, sans-serif;
+  --font-display: 'Unbounded', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+}
+
 /* paper grain in light mode */
-:root[data-theme='light'] body {
+:root[data-theme='light'] :is(body, .bd-opening) {
   background-color: var(--surface-0) !important;
   background-image:
     radial-gradient(rgba(0,0,0,0.035) 1px, transparent 1px),

@@ -4,6 +4,9 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { SectionHead } from './chrome.jsx';
+import {
+  ReadingText, DotArt, WorkAccordion, PlayIcon, STAY, TimeMachine, ExplodedStack, Sunset, Waterline, useVelocityMarquee,
+} from './scenes.jsx';
 
 // ─── Stat — count-up animation triggered by hover ────────────────────
 const STAT_FORMATTERS = {
@@ -128,7 +131,7 @@ function Stat({ num, label, tooltip, tooltipBend, animate, i }) {
 }
 
 // ─── About ───────────────────────────────────────────────────────────
-export function About({ data }) {
+export function About({ data, full }) {
   return (
     <section id="about" data-section="about" data-screen-label="02 About">
       <div className="container">
@@ -145,14 +148,16 @@ export function About({ data }) {
           </div>
         </div>
 
-        <div className="about-grid">
-          <div className="about-body reveal">
-            {data.about.slice(0,2).map((p, i) => <p key={i} className="about-para">{p}</p>)}
+        {full ? <ReadingText paras={data.about} /> : (
+          <div className="about-grid">
+            <div className="about-body reveal">
+              {data.about.slice(0,2).map((p, i) => <p key={i} className="about-para">{p}</p>)}
+            </div>
+            <div className="about-body reveal">
+              {data.about.slice(2).map((p, i) => <p key={i} className="about-para">{p}</p>)}
+            </div>
           </div>
-          <div className="about-body reveal">
-            {data.about.slice(2).map((p, i) => <p key={i} className="about-para">{p}</p>)}
-          </div>
-        </div>
+        )}
 
         <div className="about-stats-grid reveal">
           {data.stats.map((s, i) => (
@@ -173,15 +178,25 @@ export function About({ data }) {
 }
 
 // ─── Work — Swipe deck (mobile) + Grid (desktop) ─────────────────────
-export function Work({ data, projects, unlocked }) {
+export function Work({ data, projects, unlocked, full }) {
   const isMobile = useMediaQuery('(max-width: 768px)');
+  // The accordion needs room for twelve spines plus one open panel.
+  const roomy = useMediaQuery('(min-width: 1000px) and (min-height: 600px)');
+  const head = <SectionHead index="02" title="Selected Work" sub="Things I've shipped, prototyped, and patent-filed." />;
+  if (full && roomy) {
+    return (
+      <section id="work" data-section="work" data-screen-label="03 Work" className="is-scene">
+        <WorkAccordion projects={projects} head={head} Face={ProjectCardFace} />
+      </section>
+    );
+  }
   return (
     <section id="work" data-section="work" data-screen-label="03 Work">
       <div className="container">
-        <SectionHead index="02" title="Selected Work" sub="Things I've shipped, prototyped, and patent-filed." />
+        {head}
 
         {isMobile ? (
-          <WorkCarousel projects={projects} />
+          <WorkCarousel projects={projects} art={full} />
         ) : (
           <WorkGrid projects={projects} unlocked={unlocked} />
         )}
@@ -212,14 +227,46 @@ export function useMediaQuery(query) {
 // (Android — iOS Safari has no vibration API), the progress bar is a
 // live scrubber you can drag, and fast flicks stop at every card
 // (scroll-snap-stop) so the detents land one by one.
-function WorkCarousel({ projects }) {
+// In the full view it also plays by itself, a card every few seconds. A
+// finger anywhere on the deck takes over at once, and the card it leaves
+// behind gets longer before the deck moves on.
+const LINGER = 6000;
+
+function WorkCarousel({ projects, art }) {
   const trackRef = useRef(null);
   const glowsRef = useRef(null);
   const fillRef = useRef(null);
   const scrubRef = useRef(null);
   const activeRef = useRef(0);
+  const selfRef = useRef(false); // the deck is moving itself
   const [active, setActive] = useState(0);
+  const [seen, setSeen] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [playing, setPlaying] = useState(true);
+  const [turn, setTurn] = useState({ wait: STAY }); // a new object restarts the wait
   const n = projects.length;
+
+  useEffect(() => {
+    if (!art) return undefined;
+    const io = new IntersectionObserver(([e]) => setSeen(e.intersectionRatio >= 0.6), { threshold: [0, 0.6] });
+    io.observe(trackRef.current);
+    return () => io.disconnect();
+  }, [art]);
+
+  useEffect(() => {
+    if (!art || !playing || !seen || held) return undefined;
+    const t = setTimeout(() => {
+      // Only the track moves. scrollIntoView could nudge the page as well.
+      const track = trackRef.current, item = track.children[(activeRef.current + 1) % n];
+      selfRef.current = true;
+      track.scrollTo({ left: item.offsetLeft - (track.clientWidth - item.offsetWidth) / 2, behavior: 'smooth' });
+      setTurn({ wait: STAY });
+    }, turn.wait);
+    return () => clearTimeout(t);
+  }, [art, playing, seen, held, turn, n]);
+
+  const hold = () => { selfRef.current = false; setHeld(true); };
+  const release = () => { setHeld(false); setTurn({ wait: LINGER }); };
 
   useEffect(() => {
     const track = trackRef.current;
@@ -265,7 +312,7 @@ function WorkCarousel({ projects }) {
       if (best !== activeRef.current) {
         activeRef.current = best;
         setActive(best);
-        if (typeof window.__buzz === 'function') window.__buzz('snap');
+        if (!selfRef.current && typeof window.__buzz === 'function') window.__buzz('snap');
       }
     };
 
@@ -315,13 +362,20 @@ function WorkCarousel({ projects }) {
   const go = (dir) => {
     const track = trackRef.current;
     if (!track) return;
+    selfRef.current = false;
+    setTurn({ wait: LINGER });
     const i = Math.max(0, Math.min(n - 1, activeRef.current + dir));
     const item = track.children[i];
     if (item) item.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   };
 
   return (
-    <div className="wc-stage reveal">
+    <div
+      className="wc-stage reveal"
+      onTouchStart={hold}
+      onTouchEnd={(e) => { if (!e.touches.length) release(); }}
+      onTouchCancel={release}
+    >
       <div className="wc-glows" ref={glowsRef} aria-hidden="true">
         {projects.map((p) => (
           <div key={p.id} className="wc-glow"
@@ -329,17 +383,25 @@ function WorkCarousel({ projects }) {
         ))}
       </div>
 
-      <div className="wc-track" ref={trackRef}>
+      <div
+        className="wc-track"
+        ref={trackRef}
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') hold(); }}
+        onPointerLeave={(e) => { if (e.pointerType === 'mouse') release(); }}
+        onFocus={(e) => { if (e.target.matches(':focus-visible')) hold(); }}
+        onBlur={(e) => { if (document.hasFocus() && !e.currentTarget.contains(e.relatedTarget)) release(); }}
+      >
         {projects.map((p, i) => (
           <div className="wc-item" key={p.id} style={{ '--i': i }}>
             <a
-              className={`wc-card ${p.id === 'secret' ? 'proj-secret' : ''}`}
+              className={`wc-card ${art ? 'has-art' : ''} ${p.id === 'secret' ? 'proj-secret' : ''}`}
               href={p.url || '#'}
               target={p.url ? '_blank' : undefined}
               rel={p.url ? 'noreferrer' : undefined}
               style={{ '--accent': p.accent }}
               draggable="false"
             >
+              {art && <DotArt id={p.id} color={p.accent} active={i === active} />}
               <ProjectCardFace p={p} />
             </a>
           </div>
@@ -366,6 +428,15 @@ function WorkCarousel({ projects }) {
 
       <div className="wc-controls">
         <button className="wc-btn" onClick={() => go(-1)} aria-label="Previous project">←</button>
+        {art && (
+          <button
+            className="wc-btn"
+            aria-label={playing ? 'Pause the projects' : 'Play the projects'}
+            onClick={() => { setPlaying(!playing); setTurn({ wait: STAY }); }}
+          >
+            <PlayIcon playing={playing} />
+          </button>
+        )}
         <button className="wc-btn" onClick={() => go(1)} aria-label="Next project">→</button>
       </div>
     </div>
@@ -447,32 +518,34 @@ function ExpBullet({ b }) {
   );
 }
 
-export function Experience({ data }) {
+export function Experience({ data, full }) {
   return (
     <section id="experience" data-section="experience" data-screen-label="04 Experience">
       <div className="container">
         <SectionHead index="03" title="Experience" sub="A decade across engineering, consulting, and product." />
 
-        <div className="exp-list">
-          {data.experience.map((e, i) => (
-            <article key={i} className="exp-item reveal" style={{ '--i': i }}>
-              <div className="exp-period">
-                <span className="exp-dot" />
-                <span>{e.period}</span>
-              </div>
-              <div className="exp-content">
-                <h3 className="exp-role">{e.role}</h3>
-                <div className="exp-company">
-                  <span>{e.company}</span>
-                  <span className="exp-place">{e.place}</span>
+        {full ? <TimeMachine items={data.experience} Bullet={ExpBullet} /> : (
+          <div className="exp-list">
+            {data.experience.map((e, i) => (
+              <article key={i} className="exp-item reveal" style={{ '--i': i }}>
+                <div className="exp-period">
+                  <span className="exp-dot" />
+                  <span>{e.period}</span>
                 </div>
-                <ul className="exp-bullets">
-                  {e.bullets.map((b, j) => <ExpBullet key={j} b={b} />)}
-                </ul>
-              </div>
-            </article>
-          ))}
-        </div>
+                <div className="exp-content">
+                  <h3 className="exp-role">{e.role}</h3>
+                  <div className="exp-company">
+                    <span>{e.company}</span>
+                    <span className="exp-place">{e.place}</span>
+                  </div>
+                  <ul className="exp-bullets">
+                    {e.bullets.map((b, j) => <ExpBullet key={j} b={b} />)}
+                  </ul>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
 
         <div className="exp-meta-stack reveal">
           <EducationPanel data={data} />
@@ -607,11 +680,19 @@ function PapersPanel({ data }) {
 }
 
 // ─── Skills ──────────────────────────────────────────────────────────
-export function Skills({ data }) {
+export function Skills({ data, full }) {
+  const head = <SectionHead index="04" title="Technical Arsenal" sub="Tools I reach for, daily." />;
+  if (full) {
+    return (
+      <section id="skills" data-section="skills" data-screen-label="05 Skills" className="is-scene">
+        <ExplodedStack skills={data.skills} head={head} />
+      </section>
+    );
+  }
   return (
     <section id="skills" data-section="skills" data-screen-label="05 Skills">
       <div className="container">
-        <SectionHead index="04" title="Technical Arsenal" sub="Tools I reach for, daily." />
+        {head}
 
         <div className="skills-grid">
           {data.skills.map((s, i) => (
@@ -648,8 +729,10 @@ function TechReelEntry({ name, slug }) {
   );
 }
 
-export function TechReel({ data }) {
+export function TechReel({ data, full }) {
   const items = data.techReel || [];
+  const trackRef = useRef(null);
+  useVelocityMarquee(trackRef, full);
   const [tip, setTip] = useState({ show: false, x: 0, y: 0 });
   if (!items.length) return null;
   const loop = [...items, ...items];
@@ -661,7 +744,7 @@ export function TechReel({ data }) {
       onMouseMove={(e) => setTip({ show: true, x: e.clientX, y: e.clientY })}
       onMouseLeave={() => setTip((t) => ({ ...t, show: false }))}
     >
-      <div className="tech-reel-track">
+      <div className="tech-reel-track" ref={trackRef}>
         {loop.map((item, i) => (
           <span key={i} className="tech-reel-item">
             <TechReelEntry name={item.name} slug={item.slug} />
@@ -729,9 +812,10 @@ const IconResume = () => (
 );
 
 // ─── Contact ─────────────────────────────────────────────────────────
-export function Contact({ data }) {
+export function Contact({ data, full }) {
   return (
-    <section id="contact" data-section="contact" data-screen-label="06 Contact">
+    <section id="contact" data-section="contact" data-screen-label="06 Contact" className={full ? 'has-sunset' : undefined}>
+      {full && <Sunset />}
       <div className="container">
         <SectionHead index="05" title="Contact" />
 
@@ -744,6 +828,8 @@ export function Contact({ data }) {
             Always open to new opportunities, product challenges, and how AI can transform your business.
           </p>
         </div>
+
+        {full && <Waterline />}
 
         <div className="contact-grid reveal">
           {[
