@@ -76,24 +76,6 @@ export function useDrag(on) {
 // +1 or -1 if the drag was far or fast enough to turn a picture, else 0.
 export const swiped = ({ dx, v, cancelled }, w) => (!cancelled && (Math.abs(dx) > w * 0.2 || Math.abs(v) > 0.45) ? -Math.sign(dx) : 0);
 
-// Tilting a phone, where the browser allows it without asking first.
-export function useTilt(fn) {
-  const latest = useRef(fn); latest.current = fn;
-  useEffect(() => {
-    const D = window.DeviceOrientationEvent;
-    if (!D || D.requestPermission || !window.matchMedia('(pointer: coarse)').matches) return undefined;
-    let zero = null;
-    const on = (e) => {
-      if (e.gamma === null || e.beta === null) return;
-      zero = zero || [e.gamma, e.beta];
-      const lim = (v) => Math.max(-1, Math.min(1, v / 22));
-      latest.current(lim(e.gamma - zero[0]), lim(e.beta - zero[1]));
-    };
-    window.addEventListener('deviceorientation', on);
-    return () => window.removeEventListener('deviceorientation', on);
-  }, []);
-}
-
 // Scenes that hold the page still fade the copy themselves: returns fade(0 to 1).
 export function useCopyFade(frame) {
   const wrap = useRef(null);

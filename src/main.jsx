@@ -121,7 +121,7 @@ function App() {
   });
   const data = AK_DATA;
   const lab = __PREVIEW__ ? useLab() : null; // constant per build, so hook order is stable
-  const photoKind = __PREVIEW__ && lab.hero !== 'now' ? lab.hero : undefined;
+  const photoKind = __PREVIEW__ ? lab.hero : undefined;
 
   useReveal();
   useSectionHaptics(view);

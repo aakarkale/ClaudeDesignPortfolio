@@ -52,22 +52,3 @@ export const spots = (m, W, narrow) => Array.from({ length: m }, (_, k) => {
   const first = narrow && m > 3 ? m >> 1 : m, row = k < first ? 0 : 1, cols = row ? m - first : first;
   return { x: (((row ? k - first : k) + 0.5) / cols) * W, row, rows: first < m ? 2 : 1, wide: W / Math.max(first, m - first) };
 });
-
-// A one-bit print of a picture (Atkinson dithering): ink where it is dark,
-// clear everywhere else. Contrast is stretched first so faces stay readable.
-export function dither(image, w, h, x = 0.5, ink = [22, 20, 18]) {
-  const c = crop(image, w, h, x), g = c.getContext('2d'), d = g.getImageData(0, 0, w, h), v = new Float32Array(w * h);
-  for (let k = 0; k < v.length; k++) v[k] = d.data[k * 4] * 0.3 + d.data[k * 4 + 1] * 0.59 + d.data[k * 4 + 2] * 0.11;
-  const order = Float32Array.from(v).sort(), low = order[Math.floor(v.length * 0.03)], high = order[Math.floor(v.length * 0.95)];
-  for (let k = 0; k < v.length; k++) v[k] = clamp01((v[k] - low) / Math.max(1, high - low)) ** 0.78;
-  for (let k = 0; k < v.length; k++) {
-    const on = v[k] < 0.5, miss = (v[k] - (on ? 0 : 1)) / 8, col = k % w;
-    if (col < w - 1) v[k + 1] += miss;
-    if (col < w - 2) v[k + 2] += miss;
-    if (col) v[k + w - 1] += miss;
-    v[k + w] += miss; v[k + w + 1] += col < w - 1 ? miss : 0; v[k + w * 2] += miss;
-    d.data[k * 4] = ink[0]; d.data[k * 4 + 1] = ink[1]; d.data[k * 4 + 2] = ink[2]; d.data[k * 4 + 3] = on ? 255 : 0;
-  }
-  g.putImageData(d, 0, 0);
-  return c;
-}

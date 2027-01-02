@@ -1,18 +1,13 @@
 // ====================================================================
-// Photo hero, options 13 to 17: things you can hold. Same props as the rest
-// (hero-photos.jsx). Each one works with a swipe and a tap; hover is a bonus.
+// Photo hero, options 13 and 15: things you can hold. Each one works with a
+// swipe and a tap; hover is a bonus.
 //   badge     a conference badge on a lanyard; scroll hangs the whole team up
-//   magazine  a cover story; swipe turns the page, scroll leafs through it
 //   pass      a boarding pass; tear the stub, scroll folds it into a plane
-//   card      a holographic trading card; scroll fans out the whole hand
-//   cube      a puzzle cube; swipe twists it, scroll scrambles it
 // ====================================================================
 import React, { useEffect, useRef, useState } from 'react';
-import { alt, chase, clamp01, ease, lerp, mod, nearestTurn, pic } from './hero-kit.js';
-import { box, swiped, useCopyFade, useDrag, useLoop, useScroll, useTilt } from './hero-hooks.js';
-import { mountMagazine, pageWidth } from './photo-magazine.js';
+import { alt, chase, clamp01, ease, lerp, mod, pic } from './hero-kit.js';
+import { box, swiped, useCopyFade, useDrag, useLoop, useScroll } from './hero-hooks.js';
 
-const cutout = (photo) => ({ ...pic(photo), src: photo.cut });
 const view = () => window.innerHeight;
 
 // ─── 13 · Badge ─────────────────────────────────────────────────────
@@ -132,50 +127,6 @@ export function Badge({ photos, i, go, scroll, frame }) {
   );
 }
 
-// ─── 14 · Magazine ──────────────────────────────────────────────────
-export function Magazine({ photos, i, go, scroll, frame, theme, projects = 12 }) {
-  const n = photos.length, canvas = useRef(null), fx2 = useRef(null), fade = useCopyFade(frame);
-  const st = useRef({ pos: i, v: 0, to: i, p: 0, lift: 0, want: 0, from: null }).current;
-  const wake = useLoop(frame, (dt) => {
-    if (!fx2.current) return false;
-    const { fx, fy, fw, fh, W, H } = box(frame), narrow = W < 1000;
-    if (st.from === null) { st.v += ((st.to - st.pos) * 46 - st.v * 12.5) * dt; st.pos += st.v * dt; }
-    st.lift = chase(st.lift, st.want, 9, dt);
-    const still = st.from === null && Math.abs(st.to - st.pos) < 0.002 && Math.abs(st.v) < 0.01;
-    if (still) { st.pos = st.to; st.v = 0; }
-    const s = ease(clamp01((st.p - 0.01) / 0.24)), leaf = clamp01((st.p - 0.2) / 0.7) * (n - 1);
-    // Let each page rest a moment before the next one goes.
-    const turned = Math.floor(leaf) + ease(clamp01(((leaf % 1) - 0.12) / 0.76));
-    const h0 = Math.min(fh, (fw * 0.98) / 0.75), w0 = pageWidth(h0);
-    const h1 = narrow ? Math.min(H * 0.62, (W * 0.84) / 0.75) : Math.min(H * 0.76, (W * 0.84) / 1.5), w1 = pageWidth(h1);
-    const h = lerp(h0, h1, s), x = lerp(fx + (fw - w0) / 2, narrow ? (W - w1) / 2 : W / 2, s), y = lerp(fy + (fh - h0) / 2, (H - h1) / 2 + 24, s);
-    const whole = Math.floor(st.pos + 1e-6), part = st.pos - whole;
-    fx2.current.draw({ x, y, h, top: s ? mod(Math.round(st.pos), n) : mod(whole, n), turn: s ? 0 : Math.max(part, st.lift * 0.3 * (part < 0.02 ? 1 : 0)), turned: s ? turned : 0, W, H, dpr: Math.min(2, window.devicePixelRatio || 1) });
-    fade(s * 1.7);
-    return !still || Math.abs(st.lift - st.want) > 0.004;
-  });
-  useEffect(() => {
-    fx2.current = mountMagazine(canvas.current, photos, projects, () => wake()); wake();
-    return () => { fx2.current.destroy(); fx2.current = null; };
-  }, [photos, theme]);
-  useEffect(() => { st.to = nearestTurn(st.to, i, n); wake(); }, [i, n]);
-  useScroll(scroll, (p) => { st.p = p; wake(); });
-  const drag = useDrag({
-    start() { st.from = st.pos; st.want = 0; st.lift = 0; },
-    drag({ dx }) { st.pos = st.from - Math.max(-0.95, Math.min(0.95, dx / (frame.current.offsetWidth * 0.95))); st.v = 0; wake(); },
-    end(d) { st.from = null; const step = d.tapped ? 0 : swiped(d, frame.current.offsetWidth); if (step) { st.to = Math.round(st.to) + step; go(st.to); } wake(); },
-    tap() { go(i + 1); },
-    hover() { st.want = 1; wake(); }, leave() { st.want = 0; wake(); },
-  });
-  return (
-    <div className="hp-stage-box">
-      <img className="hp-img hp-ghost" {...pic(photos[i])} alt={alt(photos, i)} />
-      <canvas ref={canvas} className="hp-stage-canvas" aria-hidden="true" />
-      <div className="hp-hit hp-grab" {...drag} />
-    </div>
-  );
-}
-
 // ─── 15 · Boarding pass ─────────────────────────────────────────────
 const BARS = /* @__PURE__ */ Array.from({ length: 46 }, (_, k) => 1 + ((k * 7 + 3) % 5) * 0.7);
 function PassTop({ photo, no, label }) {
@@ -267,152 +218,6 @@ export function Pass({ photos, i, go, scroll, frame }) {
       {Array.from({ length: n }, (_, k) => mod(shown + k, n)).map((q, k) => (
         <div key={k} className="hp-plane" ref={(el) => { planes.current[k] = el; }} aria-hidden="true">{half(photos[q], k, 'l')}{half(photos[q], k, 'r')}</div>
       ))}
-    </div>
-  );
-}
-
-// ─── 16 · Trading card ──────────────────────────────────────────────
-function CardFace({ photo, no, of, label }) {
-  return (
-    <div className="hp-holo">
-      <div className="hp-holo-head"><b>Aakar Kale</b><span>PM</span></div>
-      <div className="hp-holo-art">
-        <img className="hp-holo-bg" {...pic(photo)} alt={label} draggable="false" />
-        <i className="hp-holo-foil" />
-        {photo.cut && <img className="hp-holo-cut" {...cutout(photo)} alt="" draggable="false" />}
-      </div>
-      <p><b>Evolved from Founder</b></p>
-      <p><b>Clarity</b> Turns ambiguity into outcomes.</p>
-      <small><span>{photo.label || 'San Francisco'}</span><span>{no + 1}/{of}</span></small>
-      <i className="hp-holo-glare" />
-    </div>
-  );
-}
-export function Card({ photos, i, go, scroll, frame }) {
-  const n = photos.length, main = useRef(null), rest = useRef([]), fade = useCopyFade(frame);
-  const [face, setFace] = useState(i);
-  const st = useRef({ p: 0, pos: i, v: 0, to: i, rx: 0, ry: 0, tx: 0, ty: 0, from: null, face: i, sway: 2.4 }).current;
-  const wake = useLoop(frame, (dt) => {
-    const { fx, fy, fw, fh, W, H } = box(frame), narrow = W < 1000;
-    if (st.from === null) { st.v += ((st.to - st.pos) * 52 - st.v * 12) * dt; st.pos += st.v * dt; }
-    const still = st.from === null && Math.abs(st.to - st.pos) < 0.001 && Math.abs(st.v) < 0.01;
-    if (still) { st.pos = st.to; st.v = 0; }
-    // After each turn the card sways once, so the foil catches the light
-    // on phones too, where there is no cursor.
-    st.sway = Math.max(0, st.sway - dt);
-    const idle = st.held || st.hover ? 0 : Math.sin((2.4 - st.sway) * 2.618) * Math.min(1, st.sway);
-    st.rx = chase(st.rx, st.ty, 9, dt); st.ry = chase(st.ry, st.tx + idle * 0.8, 9, dt);
-    const near = Math.round(st.pos); if (near !== st.face) { st.face = near; setFace(near); }
-    const s = ease(clamp01((st.p - 0.02) / 0.36)), ch = main.current.offsetHeight, cw = main.current.offsetWidth;
-    const arc = Math.min(narrow ? 13 : 11, 62 / n), size = narrow ? Math.min(0.62, (W * 0.4) / cw) : 0.68, R = ch * size * (narrow ? 1.9 : 2.3);
-    const hx = W / 2 - fx - fw / 2, hy = Math.min(H - ch * size * 0.34, st.p * H + view() * (narrow ? 0.56 : 0.5)) - fy - fh / 2;
-    const here = mod(near, n);
-    const put = (el, k, turn) => {
-      const a = (k - (n - 1) / 2) * arc * s, r = (a * Math.PI) / 180;
-      const x = (hx + Math.sin(r) * R) * s, y = (hy + (1 - Math.cos(r)) * R) * s;
-      el.style.zIndex = k + 1;
-      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotateZ(${a.toFixed(2)}deg) scale(${lerp(1, size, s).toFixed(3)}) rotateX(${(-st.rx * 17).toFixed(2)}deg) rotateY(${(st.ry * 21 + turn).toFixed(2)}deg)`;
-      const shine = s ? ((st.p * 3 + k * 0.18) % 1.4) - 0.2 : 0;
-      el.style.setProperty('--mx', lerp(0.5 + st.ry * 0.5, shine, s).toFixed(3)); el.style.setProperty('--my', (0.5 + st.rx * 0.5).toFixed(3));
-      el.style.setProperty('--hot', Math.min(1, 0.35 + Math.hypot(st.rx, st.ry) * 0.9 + s * 0.4).toFixed(3));
-    };
-    put(main.current, here, (st.pos - near) * 360);
-    main.current.style.setProperty('--dx', (-st.ry * 9).toFixed(1)); main.current.style.setProperty('--dy', (-st.rx * 7).toFixed(1));
-    rest.current.forEach((el, k) => { if (!el) return; el.style.visibility = s && k !== here ? 'visible' : 'hidden'; if (s && k !== here) put(el, k, 0); });
-    fade(s * 1.6);
-    return !still || st.sway > 0 || Math.abs(st.rx - st.ty) + Math.abs(st.ry - st.tx) > 0.003;
-  });
-  useEffect(() => { st.to = nearestTurn(st.to, i, n); st.sway = 2.4; wake(); }, [i, n]);
-  useScroll(scroll, (p) => { st.p = p; wake(); });
-  useTilt((x, y) => { if (!st.held) { st.tx = x; st.ty = y; st.hover = true; wake(); } });
-  const lean = (e) => { const r = frame.current.getBoundingClientRect(); st.tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1)); st.ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1)); };
-  const drag = useDrag({
-    start() { st.from = st.pos; st.held = true; },
-    drag({ dx, e }) { const turn = dx / (frame.current.offsetWidth * 1.15); st.pos = st.from - Math.max(-0.95, Math.min(0.95, turn)); st.v = 0; lean(e); wake(); },
-    end(d) { st.from = null; st.held = false; if (!st.hover) st.tx = st.ty = 0; const step = d.tapped ? 0 : swiped(d, frame.current.offsetWidth); if (step) { st.to += step; go(st.to); } wake(); },
-    tap() { go(i + 1); },
-    hover(e) { st.hover = true; lean(e); wake(); }, leave() { st.hover = false; st.tx = st.ty = 0; wake(); },
-  });
-  return (
-    <div className="hp-cards hp-grab" {...drag}>
-      {photos.map((ph, k) => <div key={k} className="hp-holo-pos" ref={(el) => { rest.current[k] = el; }} aria-hidden="true"><CardFace photo={ph} no={k} of={n} label="" /></div>)}
-      <div className="hp-holo-pos" ref={main}><CardFace photo={photos[mod(face, n)]} no={mod(face, n)} of={n} label={alt(photos, mod(face, n))} /><div className="hp-holo-back"><b>AK</b></div></div>
-    </div>
-  );
-}
-
-// ─── 17 · Photo cube ────────────────────────────────────────────────
-const AXIS = [-1, 0, 1];
-const PIECES = AXIS.flatMap((y) => AXIS.flatMap((x) => AXIS.map((z) => ({ x, y, z })))).filter(({ x, y, z }) => x || y || z);
-// Which column of side f's picture a piece shows: front, right, back, left.
-const COLUMN = [({ x }) => x + 1, ({ z }) => 1 - z, ({ x }) => 1 - x, ({ z }) => z + 1];
-const ON = [({ z }) => z === 1, ({ x }) => x === 1, ({ z }) => z === -1, ({ x }) => x === -1];
-const chance = (k, a) => { const v = Math.sin(k * 91.7 + a * 47.3) * 43758.5; return (v - Math.floor(v)) * 2 - 1; };
-export function Cube({ photos, i, go, scroll, frame }) {
-  const n = photos.length, cube = useRef(null), layers = useRef([]), pieces = useRef([]), floor = useRef(null), fade = useCopyFade(frame);
-  const [turn, setTurn] = useState(i);
-  const st = useRef({ p: 0, pos: [i, i, i], v: [0, 0, 0], to: i, turn: i, from: null, rx: 0, ry: 0, tx: 0, ty: 0 }).current;
-  const wake = useLoop(frame, (dt) => {
-    const { fx, fy, fw, fh, W, H } = box(frame), narrow = W < 1000;
-    let busy = false;
-    const spring = [[95, 15], [62, 12.5], [40, 10.5]];
-    AXIS.forEach((_, l) => {
-      const goal = st.from === null ? st.to : st.now, [k, c] = spring[l];
-      st.v[l] += ((goal - st.pos[l]) * k - st.v[l] * c) * dt; st.pos[l] += st.v[l] * dt;
-      if (Math.abs(goal - st.pos[l]) + Math.abs(st.v[l]) > 0.002) busy = true; else st.pos[l] = goal;
-    });
-    st.rx = chase(st.rx, st.ty, 8, dt); st.ry = chase(st.ry, st.tx, 8, dt);
-    const near = Math.round(st.pos[1]); if (near !== st.turn) { st.turn = near; setTurn(near); }
-    const size = Math.min(fw * 0.7, fh * 0.66), c = size / 3;
-    const mix = ease(clamp01((st.p - 0.02) / 0.3)), burst = ease(clamp01((st.p - 0.2) / 0.42));
-    cube.current.style.setProperty('--c', `${c.toFixed(2)}px`);
-    const dx = (W / 2 - fx - fw / 2) * mix, dy = Math.max(0, Math.min(H - size * 0.85, st.p * H + view() * 0.5) - fy - fh / 2) * mix;
-    cube.current.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) rotateX(${(-21 - st.rx * 16).toFixed(2)}deg) rotateY(${(-27 + st.ry * 22 + mix * 42 + burst * 30).toFixed(2)}deg)`;
-    floor.current.style.opacity = 1 - mix; fade(mix * 1.6);
-    const scramble = [90, -90, 180];
-    layers.current.forEach((el, l) => { if (el) el.style.transform = `rotateY(${(-90 * st.pos[l] + scramble[l] * mix).toFixed(2)}deg)`; });
-    if (burst || st.burst) pieces.current.forEach((el, k) => {
-      const q = PIECES[k], far = burst * (narrow ? 0.62 : 1.15);
-      el.style.transform = `translate3d(${((q.x * (1 + far) + chance(k, 1) * far * 0.34) * c).toFixed(1)}px, ${((q.y * (1 + far) + chance(k, 2) * far * 0.34) * c).toFixed(1)}px, ${((q.z * (1 + far * 0.7)) * c).toFixed(1)}px) rotateX(${(chance(k, 3) * 34 * burst).toFixed(1)}deg) rotateY(${(chance(k, 4) * 34 * burst).toFixed(1)}deg)`;
-    });
-    st.burst = burst;
-    return busy || Math.abs(st.rx - st.ty) + Math.abs(st.ry - st.tx) > 0.003;
-  });
-  useEffect(() => { st.to = nearestTurn(st.to, i, n); wake(); }, [i, n]);
-  useScroll(scroll, (p) => { st.p = p; wake(); });
-  useTilt((x, y) => { st.tx = x * 0.7; st.ty = y * 0.7; wake(); });
-  const drag = useDrag({
-    start() { st.from = st.to; st.now = st.to; },
-    drag({ dx }) { st.now = st.from - dx / (frame.current.offsetWidth * 0.62); wake(); },
-    end(d) { const k = Math.round(st.now - d.v * 0.5); st.from = null; if (!d.tapped && !d.cancelled) { st.to = k; go(k); } wake(); },
-    tap() { go(i + 1); },
-    hover(e) { const r = frame.current.getBoundingClientRect(); st.tx = ((e.clientX - r.left) / r.width) * 2 - 1; st.ty = ((e.clientY - r.top) / r.height) * 2 - 1; wake(); },
-    leave() { st.tx = st.ty = 0; wake(); },
-  });
-  // Four sides, any number of photos: each side holds the picture for the turn
-  // it will next face you, and changes while it is out of sight.
-  const shows = [0, 1, 2, 3].map((f) => { let t = turn - 1; while (mod(t, 4) !== f) t += 1; return photos[mod(t, n)]; });
-  return (
-    <div className="hp-cube-rig hp-grab" {...drag}>
-      <span className="hp-cube-floor" ref={floor} />
-      <img className="hp-img hp-ghost" {...pic(photos[i])} alt={alt(photos, i)} />
-      <div className="hp-cube" ref={cube} aria-hidden="true">
-        {AXIS.map((y, l) => (
-          <div key={l} className="hp-cube-layer" ref={(el) => { layers.current[l] = el; }}>
-            {PIECES.map((q, k) => q.y === y && (
-              <div key={k} className="hp-piece" ref={(el) => { pieces.current[k] = el; }} style={{ transform: `translate3d(calc(var(--c) * ${q.x}), calc(var(--c) * ${q.y}), calc(var(--c) * ${q.z}))` }}>
-                {[0, 1, 2, 3].map((f) => (
-                  <i key={f} style={{ transform: `rotateY(${f * 90}deg) translateZ(calc(var(--c) / 2))` }}>
-                    {ON[f](q) && <b style={{ backgroundImage: `url(${shows[f].src})`, '--col': COLUMN[f](q), '--row': q.y + 1, '--up': Math.max(0, Math.min(0.75, (shows[f].face || [0.5, 0.3])[1] * 3.75 - 1.3)) }} />}
-                  </i>
-                ))}
-                <i style={{ transform: 'rotateX(90deg) translateZ(calc(var(--c) / 2))' }}>{y === -1 && <b className="is-top" />}</i>
-                <i style={{ transform: 'rotateX(-90deg) translateZ(calc(var(--c) / 2))' }}>{y === 1 && <b className="is-low" />}</i>
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

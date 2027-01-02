@@ -2,24 +2,17 @@
 // Preview lab — the bar that switches mock-ups on review builds: which
 // photo hero, which page background, which pictures and which font pairing.
 // Pictures added with the button are read in the browser, never uploaded.
-// The address always matches the bar (`?hero=passport&bg=koi&font=H`), so
+// The address always matches the bar (`?hero=film&bg=koi&font=H`), so
 // copying it shares the exact mix. Names are the keys of HEROES and BACKS.
 // ====================================================================
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { library as allPhotos, PICKED } from './hero-library.js';
 import { TypeLab } from './type-lab.jsx';
 
+// The shortlists. The numbers are the ones they were first shown with.
 const HEROES = {
-  dots: '1 · Dots', prints: '2 · Prints', window: '3 · Window', camera: '4 · Camera',
-  letters: '5 · Letters', water: '6 · Water', film: '7 · Film', phone: '8 · Phone',
-  carousel: '9 · Carousel', flip: '10 · Flip board', peel: '11 · Peel', bubbles: '12 · Bubbles',
-  badge: '13 · Badge', magazine: '14 · Magazine', pass: '15 · Boarding pass', card: '16 · Trading card', cube: '17 · Puzzle cube',
-  tv: '18 · TV', record: '19 · Record', drone: '20 · Drone', desktop: '21 · Retro desktop', globe: '22 · Snow globe',
-  wallet: '23 · Wallet', passport: '24 · Passport', postcard: '25 · Postcard', receipt: '26 · Receipt', booth: '27 · Photo booth',
-  call: '28 · Incoming call', snake: '29 · Snake', player: '30 · Music player', paint: '31 · Paint', board: '32 · Sprint board',
-  now: 'Current hero',
+  letters: '5 · Letters', film: '7 · Film', badge: '13 · Badge', pass: '15 · Boarding pass', drone: '20 · Drone', desktop: '21 · Retro desktop', paint: '31 · Paint',
 };
-// The shortlist. The numbers are the ones they were first shown with.
 const BACKS = {
   metro: '3 · Metro map', fog: '5 · Fog', stars: '11 · Night sky', birds: '12 · Starlings', knit: '13 · Knitwear',
   city: '15 · Flyover', journey: '16 · Mumbai to San Francisco', koi: '19 · Koi pond', loom: '20 · Paithani loom', rangoli: '21 · Rangoli',
@@ -33,10 +26,10 @@ const saved = (param, key, all, first) => {
 const keep = (param, key, v) => {
   try { sessionStorage.setItem(key, v); const u = new URL(window.location.href); u.searchParams.set(param, v); window.history.replaceState(window.history.state, '', u); } catch (e) {}
 };
-const MOST = 7; // more than this and the smaller bubbles run out of room
+const MOST = 7; // more than this and the pictures get too small on a phone
 
 export function useLab() {
-  const [hero, setHeroState] = useState(() => saved('hero', 'ak_hero_lab', HEROES, 'dots'));
+  const [hero, setHeroState] = useState(() => saved('hero', 'ak_hero_lab', HEROES, 'film'));
   const [bg, setBgState] = useState(() => saved('bg', 'ak_bg_lab', BACKS, 'journey'));
   const [library, setLibrary] = useState(allPhotos);
   const [picked, setPicked] = useState(() => {
@@ -46,7 +39,7 @@ export function useLab() {
     } catch (e) {}
     return PICKED;
   });
-  useEffect(() => { keep('bg', 'ak_bg_lab', bg); }, []); // an old link may name a background that has gone
+  useEffect(() => { keep('hero', 'ak_hero_lab', hero); keep('bg', 'ak_bg_lab', bg); }, []); // an old link may name one that has gone
   const setHero = useCallback((v) => {
     keep('hero', 'ak_hero_lab', v);
     setHeroState(v);
@@ -89,7 +82,7 @@ export function PreviewLab({ lab }) {
     ['Background', BACKS, GROUNDS, lab.bg, lab.setBg],
   ];
   const any = (list, not) => { const rest = list.filter((v) => v !== not); return rest[Math.floor(Math.random() * rest.length)]; };
-  const shuffle = () => { lab.setHero(any(KINDS.slice(0, -1), lab.hero)); lab.setBg(any(GROUNDS, lab.bg)); };
+  const shuffle = () => { lab.setHero(any(KINDS, lab.hero)); lab.setBg(any(GROUNDS, lab.bg)); };
   return (
     <div ref={root} className={`lab${open ? ' is-open' : ''}`}>
       <button type="button" className="lab-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? 'Close' : 'Try options'}</button>
