@@ -19,14 +19,23 @@ const HEROES = {
   call: '28 · Incoming call', snake: '29 · Snake', player: '30 · Music player', paint: '31 · Paint', board: '32 · Sprint board',
   now: 'Current hero',
 };
-// The first five are the live site's own; the rest are in backdrops.jsx.
-const BACKS = {
-  words: '1 · Word hunt', crowd: '2 · Stadium', metro: '3 · Metro map', monsoon: '4 · Monsoon', fog: '5 · Fog',
-  kites: '6 · Kites', poppies: '7 · Poppies', dominoes: '8 · Dominoes', bugs: '9 · Bug sweep', zen: '10 · Zen garden',
-  stars: '11 · Night sky', birds: '12 · Starlings', knit: '13 · Knitwear', lights: '14 · Festoon lights', city: '15 · Flyover',
-  live: 'Current: rotates', labyrinth: 'Current: Labyrinth', dots: 'Current: Dot matrix', topo: 'Current: Topographic', spotlight: 'Current: Spotlight',
+// Grouped the way the menu shows them. The arrows follow the same order.
+const GROUPS = {
+  'New: the last ten': {
+    journey: '16 · Mumbai to San Francisco', route: '17 · Globe route', drones: '18 · Drone show', koi: '19 · Koi pond', loom: '20 · Paithani loom',
+    rangoli: '21 · Rangoli', marathon: '22 · Marathon', orrery: '23 · Orrery', tide: '24 · Low tide', chart: '25 · Sea chart',
+  },
+  'Ones you liked': { metro: '3 · Metro map', fog: '5 · Fog', stars: '11 · Night sky', birds: '12 · Starlings', knit: '13 · Knitwear', city: '15 · Flyover' },
+  'The rest': {
+    words: '1 · Word hunt', crowd: '2 · Stadium', monsoon: '4 · Monsoon', kites: '6 · Kites', poppies: '7 · Poppies', dominoes: '8 · Dominoes',
+    bugs: '9 · Bug sweep', zen: '10 · Zen garden', lights: '14 · Festoon lights',
+  },
+  'On the live site now': { live: 'Rotates', labyrinth: 'Labyrinth', dots: 'Dot matrix', topo: 'Topographic', spotlight: 'Spotlight' },
 };
-const OLD = ['live', 'labyrinth', 'dots', 'topo', 'spotlight'];
+// Each of these runs inside a pure function, so none of it reaches the live build.
+const NOW = /* @__PURE__ */ (() => Object.keys(Object.values(GROUPS)[3]))();
+const MIXED = /* @__PURE__ */ (() => Object.values(GROUPS).slice(0, 2).flatMap((g) => Object.keys(g)))();
+const BACKS = /* @__PURE__ */ (() => Object.assign({}, ...Object.values(GROUPS)))();
 const KINDS = /* @__PURE__ */ Object.keys(HEROES);
 const GROUNDS = /* @__PURE__ */ Object.keys(BACKS);
 const saved = (param, key, all, first) => {
@@ -40,7 +49,7 @@ const MOST = 7; // more than this and the smaller bubbles run out of room
 
 export function useLab() {
   const [hero, setHeroState] = useState(() => saved('hero', 'ak_hero_lab', HEROES, 'dots'));
-  const [bg, setBgState] = useState(() => saved('bg', 'ak_bg_lab', BACKS, 'words'));
+  const [bg, setBgState] = useState(() => saved('bg', 'ak_bg_lab', BACKS, 'journey'));
   const [library, setLibrary] = useState(allPhotos);
   const [picked, setPicked] = useState(() => {
     try {
@@ -72,7 +81,7 @@ export function useLab() {
     pick(list.map((ph) => ph.id));
   };
   const photos = useMemo(() => picked.map((id) => library.find((ph) => ph.id === id)), [picked, library]);
-  return { hero, setHero, bg, setBg, backdrop: OLD.includes(bg) ? null : bg, mode: bg === 'live' || !OLD.includes(bg) ? null : bg, library, picked, photos, set: picked.join(), toggle, addPhotos };
+  return { hero, setHero, bg, setBg, backdrop: NOW.includes(bg) ? null : bg, mode: bg === 'live' || !NOW.includes(bg) ? null : bg, library, picked, photos, set: picked.join(), toggle, addPhotos };
 }
 
 export function PreviewLab({ lab }) {
@@ -87,11 +96,11 @@ export function PreviewLab({ lab }) {
     return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', away); };
   }, [choosing]);
   const pickers = [
-    ['Hero', HEROES, KINDS, lab.hero, lab.setHero],
-    ['Background', BACKS, GROUNDS, lab.bg, lab.setBg],
+    ['Hero', { '': HEROES }, KINDS, lab.hero, lab.setHero],
+    ['Background', GROUPS, GROUNDS, lab.bg, lab.setBg],
   ];
   const any = (list, not) => { const rest = list.filter((v) => v !== not); return rest[Math.floor(Math.random() * rest.length)]; };
-  const shuffle = () => { lab.setHero(any(KINDS.slice(0, -1), lab.hero)); lab.setBg(any(GROUNDS.slice(0, -5), lab.bg)); };
+  const shuffle = () => { lab.setHero(any(KINDS.slice(0, -1), lab.hero)); lab.setBg(any(MIXED, lab.bg)); };
   return (
     <div ref={root} className={`lab${open ? ' is-open' : ''}`}>
       <button type="button" className="lab-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? 'Close' : 'Try options'}</button>
@@ -100,7 +109,10 @@ export function PreviewLab({ lab }) {
             <div key={name} className="lab-pick">
               <label className="type-lab"><span>{name}</span>
                 <select value={now} onChange={(e) => set(e.target.value)}>
-                  {Object.entries(all).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  {Object.entries(all).map(([group, entries]) => {
+                    const options = Object.entries(entries).map(([k, v]) => <option key={k} value={k}>{v}</option>);
+                    return group ? <optgroup key={group} label={group}>{options}</optgroup> : options;
+                  })}
                 </select>
               </label>
               <div className="lab-step">
