@@ -3,7 +3,7 @@
    The quick view never renders these; it uses sections.css as is.
    ===================================================================== */
 
-/* Pinned scenes own their full height, so they drop the section padding. */
+/* These scenes own their full height, so they drop the section padding. */
 section[data-section].is-scene { padding: 0; }
 .is-scene .section-head { margin-bottom: 0; }
 
@@ -30,18 +30,16 @@ section[data-section].is-scene { padding: 0; }
 .rw-key.lit { color: var(--accent); }
 :root[data-theme='light'] .read-para { font-family: var(--font-body); font-weight: 600; }
 
-/* ── Work: pinned accordion ───────────────────────────────────────── */
-.wa { height: calc(100vh + var(--n) * 17vh); }
-.wa-pin {
-  position: sticky; top: 0;
-  height: 100vh; min-height: 600px;
+/* ── Work: an accordion that plays by itself ──────────────────────── */
+.wa {
+  height: clamp(600px, 100vh, 960px);
   padding: 104px 0 28px;
   display: flex; flex-direction: column; gap: 28px;
   overflow: hidden;
 }
 .wa-wide { width: min(1480px, 100vw - 96px); margin: 0 auto; }
-.wa-pin .section-sub { max-width: none; font-size: clamp(28px, 3.4vw, 48px); }
-:root[data-theme='light'] .wa-pin .section-sub { font-size: clamp(24px, 2.8vw, 42px); }
+.wa .section-sub { max-width: none; font-size: clamp(28px, 3.4vw, 48px); }
+:root[data-theme='light'] .wa .section-sub { font-size: clamp(24px, 2.8vw, 42px); }
 .wa-rail {
   --spine: 50px; --gap: 8px;
   flex: 1; min-height: 0;
@@ -107,8 +105,15 @@ section[data-section].is-scene { padding: 0; }
   font: 500 12px/1 var(--font-mono); color: var(--text-3);
 }
 .wa-count { color: var(--text-1); font-variant-numeric: tabular-nums; }
-.wa-bar { flex: 1; height: 1px; background: var(--border); }
-.wa-bar i { display: block; height: 1px; background: var(--text-0); transform-origin: left; transition: transform 500ms cubic-bezier(.2,.8,.2,1); }
+.wa-bar { flex: 1; display: flex; gap: 6px; }
+.wa-bar span { flex: 1; height: 2px; border-radius: 2px; overflow: hidden; background: var(--border); }
+.wa-bar i { display: block; height: 100%; background: var(--text-0); transform: scaleX(0); transform-origin: left; }
+.wa-bar .is-on i { transform: none; }
+.is-running .wa-bar .is-on i { animation: wa-fill var(--stay) linear both; }
+@keyframes wa-fill { from { transform: scaleX(0); } to { transform: none; } }
+.wa-play { flex: none; width: 28px; height: 28px; margin: -8px -10px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer; }
+.wa-play:hover { color: var(--text-0); }
+.wa-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 :root[data-theme='light'] .wa-panel { background: var(--surface-3); border-color: var(--text-1); border-radius: 4px; }
 :root[data-theme='light'] .wa-panel.is-open { background: var(--surface-4); }
 :root[data-theme='light'] .wa-stage::before {

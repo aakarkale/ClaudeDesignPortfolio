@@ -1,7 +1,7 @@
 // ====================================================================
 // Scroll scenes — one experience per section (view "full" only).
 //   About       words light up as you read
-//   Work        pinned accordion, one live dot artwork per project
+//   Work        an accordion that plays by itself, one live dot artwork per project
 //   Experience  a year counter that rewinds as you scroll
 //   Skills      the stack, exploded into layers
 //   Tech reel   marquee that reacts to scroll speed and direction
@@ -127,67 +127,94 @@ export function DotArt({ id, color, active }) {
   return <canvas ref={ref} className="dot-art" aria-hidden="true" />;
 }
 
-// ─── Work: pinned accordion ─────────────────────────────────────────
-// Scrolling flips through the projects; hover, focus or a click opens any
-// of them directly. The panel under the pointer never moves out from under
-// it, because a panel only ever grows towards its neighbour.
+// ─── Work: an accordion that plays by itself ────────────────────────
+// Each project opens for a few seconds, first to last and round again. A
+// panel under the cursor opens at once and stays open until the cursor
+// leaves. It never touches the scroll, so the page moves straight past.
+const STAY = 3000;
+
 export function WorkAccordion({ projects, head, Face }) {
-  const ref = useRef(null);
-  const scrolled = useRef(0);
+  const rail = useRef(null);
   const pointer = useRef('');
   const [open, setOpen] = useState(0);
-  const n = projects.length;
+  const [seen, setSeen] = useState(false); // enough of it is on screen
+  const [held, setHeld] = useState(false); // the visitor is on a panel
+  const [playing, setPlaying] = useState(true);
+  const n = projects.length, running = playing && seen && !held;
 
-  useScrollProgress(ref, (p) => {
-    const i = Math.min(n - 1, Math.floor(p * n));
-    if (i !== scrolled.current) { scrolled.current = i; setOpen(i); }
-  });
+  // It waits until it can be seen, and starts from the first project again
+  // after it has been scrolled away.
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => {
+      setSeen(e.intersectionRatio >= 0.35);
+      if (!e.isIntersecting) { setHeld(false); if (playing) setOpen(0); }
+    }, { threshold: [0, 0.35] });
+    io.observe(rail.current);
+    return () => io.disconnect();
+  }, [playing]);
+
+  useEffect(() => {
+    if (!running) return undefined;
+    const t = setTimeout(() => setOpen((i) => (i + 1) % n), STAY);
+    return () => clearTimeout(t);
+  }, [running, open, n]);
 
   // Only a real pointer move opens a panel. Browsers also fire hover events
-  // when the page scrolls beneath a resting cursor, which would fight the
-  // scroll position.
+  // when the page scrolls beneath a resting cursor, and those should not stop
+  // anything. This listener runs after the panel's own.
+  useEffect(() => {
+    const note = (e) => { pointer.current = `${e.clientX},${e.clientY}`; };
+    window.addEventListener('pointermove', note, { passive: true });
+    return () => window.removeEventListener('pointermove', note);
+  }, []);
+  const take = (i) => { setHeld(true); setOpen(i); };
   const onMove = (e, i) => {
-    if (e.pointerType !== 'mouse') return;
-    const at = `${e.clientX},${e.clientY}`;
-    if (at === pointer.current) return;
-    pointer.current = at;
-    setOpen(i);
+    if (e.pointerType === 'mouse' && pointer.current !== `${e.clientX},${e.clientY}`) take(i);
   };
+  const toggle = () => { setPlaying(!playing || held); setHeld(false); };
 
   return (
-    <div className="wa" ref={ref} style={{ '--n': n }}>
-      <div className="wa-pin">
-        <div className="wa-wide">{head}</div>
-        <div className="wa-wide wa-rail">
-          {projects.map((p, i) => (
-            <a
-              key={p.id}
-              className={`wa-panel ${i === open ? 'is-open' : ''}`}
-              href={p.url || '#'}
-              target={p.url ? '_blank' : undefined}
-              rel={p.url ? 'noreferrer' : undefined}
-              style={{ '--accent': p.accent }}
-              data-cursor="on"
-              onPointerMove={(e) => onMove(e, i)}
-              onFocus={(e) => { if (e.target.matches(':focus-visible')) setOpen(i); }}
-              onClick={(e) => { if (i !== open || !p.url) { e.preventDefault(); setOpen(i); } }}
-            >
-              <div className="wa-stage">
-                <DotArt id={p.id} color={p.accent} active={i === open} />
-                <Face p={p} big />
-              </div>
-              <div className="wa-spine" aria-hidden="true">
-                <span className="wa-spine-index">{p.index}<i /></span>
-                <span className="wa-spine-title">{p.title}</span>
-              </div>
-            </a>
-          ))}
-        </div>
-        <div className="wa-wide wa-foot" aria-hidden="true">
-          <span className="wa-count">{String(open + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>
-          <span>Scroll, hover or tab</span>
-          <span className="wa-bar"><i style={{ transform: `scaleX(${(open + 1) / n})` }} /></span>
-        </div>
+    <div className={`wa${running ? ' is-running' : ''}`} style={{ '--n': n, '--stay': `${STAY}ms` }}>
+      <div className="wa-wide">{head}</div>
+      <div
+        ref={rail}
+        className="wa-wide wa-rail"
+        onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHeld(false); }}
+        onBlur={(e) => { if (document.hasFocus() && !e.currentTarget.contains(e.relatedTarget)) setHeld(false); }}
+      >
+        {projects.map((p, i) => (
+          <a
+            key={p.id}
+            className={`wa-panel ${i === open ? 'is-open' : ''}`}
+            href={p.url || '#'}
+            target={p.url ? '_blank' : undefined}
+            rel={p.url ? 'noreferrer' : undefined}
+            style={{ '--accent': p.accent }}
+            data-cursor="on"
+            onPointerMove={(e) => onMove(e, i)}
+            onFocus={(e) => { if (e.target.matches(':focus-visible')) take(i); }}
+            onClick={(e) => { if (i !== open || !p.url) e.preventDefault(); take(i); }}
+          >
+            <div className="wa-stage">
+              <DotArt id={p.id} color={p.accent} active={i === open} />
+              <Face p={p} big />
+            </div>
+            <div className="wa-spine" aria-hidden="true">
+              <span className="wa-spine-index">{p.index}<i /></span>
+              <span className="wa-spine-title">{p.title}</span>
+            </div>
+          </a>
+        ))}
+      </div>
+      <div className="wa-wide wa-foot">
+        <span className="wa-count" aria-hidden="true">{String(open + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>
+        <button type="button" className="wa-play" aria-label={playing ? 'Pause the projects' : 'Play the projects'} onClick={toggle}>
+          <svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true">
+            {playing ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2.5 1l8 5-8 5z" />}
+          </svg>
+        </button>
+        <span aria-hidden="true">Hover to open</span>
+        <span className="wa-bar" aria-hidden="true">{projects.map((p, i) => <span key={p.id} className={i === open ? 'is-on' : undefined}><i /></span>)}</span>
       </div>
     </div>
   );
