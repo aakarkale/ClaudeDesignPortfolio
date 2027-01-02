@@ -666,13 +666,13 @@ section[data-hero-mode="labyrinth"] .hero-backdrop {
   position: relative;
   z-index: 1;
   width: 100vw;
-  margin-left: calc(50% - 50vw);
+  margin-inline: calc(50% - 50vw); /* both sides, or the centred stage shifts it */
   display: flex;
   gap: 14px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
-  padding: 16px calc(50% - min(39vw, 170px)) 28px;
+  padding: 16px calc(50vw - min(39vw, 170px)) 28px; /* lets the first and last card reach the middle */
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }

@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { SectionHead } from './chrome.jsx';
 import {
-  ReadingText, DotArt, WorkAccordion, TimeMachine, ExplodedStack, Sunset, Waterline, useVelocityMarquee,
+  ReadingText, DotArt, WorkAccordion, PlayIcon, STAY, TimeMachine, ExplodedStack, Sunset, Waterline, useVelocityMarquee,
 } from './scenes.jsx';
 
 // ─── Stat — count-up animation triggered by hover ────────────────────
@@ -227,14 +227,46 @@ export function useMediaQuery(query) {
 // (Android — iOS Safari has no vibration API), the progress bar is a
 // live scrubber you can drag, and fast flicks stop at every card
 // (scroll-snap-stop) so the detents land one by one.
+// In the full view it also plays by itself, a card every few seconds. A
+// finger anywhere on the deck takes over at once, and the card it leaves
+// behind gets longer before the deck moves on.
+const LINGER = 6000;
+
 function WorkCarousel({ projects, art }) {
   const trackRef = useRef(null);
   const glowsRef = useRef(null);
   const fillRef = useRef(null);
   const scrubRef = useRef(null);
   const activeRef = useRef(0);
+  const selfRef = useRef(false); // the deck is moving itself
   const [active, setActive] = useState(0);
+  const [seen, setSeen] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [playing, setPlaying] = useState(true);
+  const [turn, setTurn] = useState({ wait: STAY }); // a new object restarts the wait
   const n = projects.length;
+
+  useEffect(() => {
+    if (!art) return undefined;
+    const io = new IntersectionObserver(([e]) => setSeen(e.intersectionRatio >= 0.6), { threshold: [0, 0.6] });
+    io.observe(trackRef.current);
+    return () => io.disconnect();
+  }, [art]);
+
+  useEffect(() => {
+    if (!art || !playing || !seen || held) return undefined;
+    const t = setTimeout(() => {
+      // Only the track moves. scrollIntoView could nudge the page as well.
+      const track = trackRef.current, item = track.children[(activeRef.current + 1) % n];
+      selfRef.current = true;
+      track.scrollTo({ left: item.offsetLeft - (track.clientWidth - item.offsetWidth) / 2, behavior: 'smooth' });
+      setTurn({ wait: STAY });
+    }, turn.wait);
+    return () => clearTimeout(t);
+  }, [art, playing, seen, held, turn, n]);
+
+  const hold = () => { selfRef.current = false; setHeld(true); };
+  const release = () => { setHeld(false); setTurn({ wait: LINGER }); };
 
   useEffect(() => {
     const track = trackRef.current;
@@ -280,7 +312,7 @@ function WorkCarousel({ projects, art }) {
       if (best !== activeRef.current) {
         activeRef.current = best;
         setActive(best);
-        if (typeof window.__buzz === 'function') window.__buzz('snap');
+        if (!selfRef.current && typeof window.__buzz === 'function') window.__buzz('snap');
       }
     };
 
@@ -330,13 +362,20 @@ function WorkCarousel({ projects, art }) {
   const go = (dir) => {
     const track = trackRef.current;
     if (!track) return;
+    selfRef.current = false;
+    setTurn({ wait: LINGER });
     const i = Math.max(0, Math.min(n - 1, activeRef.current + dir));
     const item = track.children[i];
     if (item) item.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   };
 
   return (
-    <div className="wc-stage reveal">
+    <div
+      className="wc-stage reveal"
+      onTouchStart={hold}
+      onTouchEnd={(e) => { if (!e.touches.length) release(); }}
+      onTouchCancel={release}
+    >
       <div className="wc-glows" ref={glowsRef} aria-hidden="true">
         {projects.map((p) => (
           <div key={p.id} className="wc-glow"
@@ -344,7 +383,14 @@ function WorkCarousel({ projects, art }) {
         ))}
       </div>
 
-      <div className="wc-track" ref={trackRef}>
+      <div
+        className="wc-track"
+        ref={trackRef}
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') hold(); }}
+        onPointerLeave={(e) => { if (e.pointerType === 'mouse') release(); }}
+        onFocus={(e) => { if (e.target.matches(':focus-visible')) hold(); }}
+        onBlur={(e) => { if (document.hasFocus() && !e.currentTarget.contains(e.relatedTarget)) release(); }}
+      >
         {projects.map((p, i) => (
           <div className="wc-item" key={p.id} style={{ '--i': i }}>
             <a
@@ -382,6 +428,15 @@ function WorkCarousel({ projects, art }) {
 
       <div className="wc-controls">
         <button className="wc-btn" onClick={() => go(-1)} aria-label="Previous project">←</button>
+        {art && (
+          <button
+            className="wc-btn"
+            aria-label={playing ? 'Pause the projects' : 'Play the projects'}
+            onClick={() => { setPlaying(!playing); setTurn({ wait: STAY }); }}
+          >
+            <PlayIcon playing={playing} />
+          </button>
+        )}
         <button className="wc-btn" onClick={() => go(1)} aria-label="Next project">→</button>
       </div>
     </div>

@@ -131,7 +131,13 @@ export function DotArt({ id, color, active }) {
 // Each project opens for a few seconds, first to last and round again. A
 // panel under the cursor opens at once and stays open until the cursor
 // leaves. It never touches the scroll, so the page moves straight past.
-const STAY = 3000;
+export const STAY = 3000;
+
+export const PlayIcon = ({ playing }) => (
+  <svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true">
+    {playing ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2.5 1l8 5-8 5z" />}
+  </svg>
+);
 
 export function WorkAccordion({ projects, head, Face }) {
   const rail = useRef(null);
@@ -209,9 +215,7 @@ export function WorkAccordion({ projects, head, Face }) {
       <div className="wa-wide wa-foot">
         <span className="wa-count" aria-hidden="true">{String(open + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>
         <button type="button" className="wa-play" aria-label={playing ? 'Pause the projects' : 'Play the projects'} onClick={toggle}>
-          <svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true">
-            {playing ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2.5 1l8 5-8 5z" />}
-          </svg>
+          <PlayIcon playing={playing} />
         </button>
         <span aria-hidden="true">Hover to open</span>
         <span className="wa-bar" aria-hidden="true">{projects.map((p, i) => <span key={p.id} className={i === open ? 'is-on' : undefined}><i /></span>)}</span>
