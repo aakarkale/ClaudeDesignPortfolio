@@ -21,7 +21,6 @@ export function noise(x, y) {
   return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
 }
 export const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
-export const inside = (r, x, y, pad = 0) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
 
 // A route down the whole page as { x, y, a } points every `step` px, in page
 // coordinates, with `a` the distance walked.
@@ -47,46 +46,6 @@ export function curve(pts, per = 18) { // Catmull-Rom through the points
   }
   out.push(pts[pts.length - 1]);
   return out;
-}
-
-// A route down the page that starts with `first` in the hero, then keeps to the
-// margins and changes sides between sections. `at(sy)` says how far along it a
-// reader at that scroll position should be. `finish` stops it part-way across
-// the last crossing (0..1).
-export function winding(s, m, first, step = 6, finish = 0) {
-  const { W, H } = s, tops = s.marks.map((k) => k.mid + s.sy), pts = first.map((p) => [...p]), reach = s.small ? 62 : 104, cross = [];
-  while (pts.length > 2 && pts[pts.length - 1][1] > tops[1] - reach - 30) pts.pop(); // never overshoot the first crossing
-  let side = 1;
-  for (let k = 1; k < tops.length; k++) {
-    const a = side > 0 ? W - m : m, b = W - a, y = tops[k], last = finish && k === tops.length - 1;
-    for (let v = pts[pts.length - 1][1] + 300; v < y - reach - 170; v += 340) pts.push([a + Math.sin(v * 0.011 + k) * m * 0.16, v]);
-    pts.push([a, y - reach], [mix(a, b, 0.17), y - reach * 0.16]);
-    if (last) { pts.push([mix(a, b, finish), y]); cross.push([mix(a, b, finish), y]); break; }
-    pts.push([W / 2, y], [mix(a, b, 0.83), y + reach * 0.16], [b, y + reach]); cross.push([W / 2, y]);
-    side = -side;
-  }
-  const line = walk(curve(pts, 14), step);
-  const stops = cross.map(([x, y]) => { let best = 0, d = 1e9; line.forEach((p, n) => { const q = Math.hypot(p.x - x, p.y - y); if (q < d) { d = q; best = n; } }); return [Math.max(1, y - H * 0.6), line[best].a]; });
-  const at = (sy, start = 0) => {
-    let from = [0, start];
-    for (const to of stops) { if (sy <= to[0]) return mix(from[1], to[1], clamp((sy - from[0]) / (to[0] - from[0] || 1))); from = to; }
-    return from[1];
-  };
-  return { line, stops, at, long: line.length * step };
-}
-
-// A fixed object that takes a new place in every section: `views` holds one list
-// of numbers per section, blended as the next section comes up the screen.
-export function stage(s, views) {
-  const { H } = s, n = s.marks.length - 1; let p = 0;
-  for (let q = 1; q <= n; q++) {
-    const m = s.marks[q], a = s.marks[q - 1];
-    if (m.y < H * 0.9) { p = q; continue; }
-    p = q === 1 ? clamp(s.sy / Math.max(1, m.y + s.sy - H * 0.9)) : q - 1 + clamp((H * 0.9 - a.y) / Math.max(1, m.y - a.y)) * 0.999;
-    break;
-  }
-  const i = Math.min(n - 1, Math.floor(p)), f = smooth((p - i - 0.55) / 0.45);
-  return views[i].map((v, q) => mix(v, views[i + 1][q], f));
 }
 
 const SECTIONS = ['home', 'about', 'work', 'experience', 'skills', 'contact'];

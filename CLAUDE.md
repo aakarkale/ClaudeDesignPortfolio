@@ -84,9 +84,9 @@ the options bar in `src/preview-lab.jsx` (`__PREVIEW__`): font pairings, and
 `src/hero-photos.jsx`, `src/hero-photos-{more,objects,toys,papers,screens}.jsx` +
 `css/hero-lab.css`; shared gestures are in `src/hero-hooks.js`. Their pictures
 are in `preview/photos/` (cut-outs in `cut/`, optional; two fonts in `preview/fonts/`), listed in
-`src/hero-library.js`. It also offers 25 page-long backgrounds (`?bg=<name>`, names in
-`SCENES` in `src/backdrops.jsx`, menu groups in `GROUPS` in `src/preview-lab.jsx`): one fixed
-canvas behind the whole page, run by `src/backdrop-kit.js`, with the scenes in
-`src/backdrops-{travel,living,craft,sky,play,ground}.js`. The route in `journey` follows the
-places in `src/data.js`; update its signs if those change.
+`src/hero-library.js`. It also offers the ten shortlisted page-long backgrounds
+(`?bg=<name>`, names in `SCENES` in `src/backdrops.jsx`, labels in `BACKS` in `src/preview-lab.jsx`):
+one fixed canvas behind the whole page, run by `src/backdrop-kit.js`, with the scenes in
+`src/backdrops-{travel,living,craft,sky,ground}.js`. The route in `journey` follows the places in
+`src/data.js`; update its signs if those change. The fifteen that were dropped are in commit 3e6063c (PR #84).
 None of that reaches the live build. Vercel never deploys `main`; the live site is GitHub Pages only.

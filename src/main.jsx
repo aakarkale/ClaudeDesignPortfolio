@@ -180,9 +180,9 @@ function App() {
         onLogoLongPress={handleLongPress}
         onLogoHoverChange={setLogoHover}
       />
-      {__PREVIEW__ && lab.backdrop && <Backdrop key={`${lab.backdrop} ${view}`} kind={lab.backdrop} />}
+      {__PREVIEW__ && <Backdrop key={`${lab.bg} ${view}`} kind={lab.bg} />}
       <main key={view}>
-        <Hero theme={theme} data={data} heroMode={__PREVIEW__ ? (lab.backdrop ? null : lab.mode || heroMode) : heroMode} showRefreshHint={landing && !photoKind} photoKind={photoKind}
+        <Hero theme={theme} data={data} heroMode={__PREVIEW__ ? null : heroMode} showRefreshHint={landing && !photoKind} photoKind={photoKind}
           photos={__PREVIEW__ && photoKind ? <HeroPhotos key={`${photoKind} ${lab.set}`} kind={photoKind} photos={lab.photos} theme={theme} /> : null} />
         <About data={data} full={full} />
         <Work data={data} projects={projectList} unlocked={konami} full={full} />

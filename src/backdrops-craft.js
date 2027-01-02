@@ -1,7 +1,81 @@
-// Page-long backgrounds that are made by hand as you scroll: a Paithani loom,
-// rangoli, and an orrery with the projects for planets. See backdrop-kit.js.
-import { TAU, clamp, mix, smooth, mod, hash, ease, sheet, inside, stage } from './backdrop-kit.js';
-import { AK_DATA } from './data.js';
+// Page-long backgrounds that are made by hand as you scroll: knitwear, a
+// Paithani loom and rangoli. See backdrop-kit.js.
+import { TAU, clamp, mix, smooth, mod, hash, ease, sheet, walk, curve } from './backdrop-kit.js';
+
+// ── Knitwear ──────────────────────────────────────────────────────────
+// The hero is a jumper. Scroll and it unravels row by row; the loose yarn
+// runs down the page and knits a new band at the top of every section.
+const MOTIFS = [
+  ['000010000', '000111000', '001101100', '011000110', '001101100', '000111000', '000010000'],
+  ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000', '0000000'],
+  ['100010', '110110', '111111', '011100', '001000', '000000', '111111'],
+  ['10000001', '11000011', '01100110', '00111100', '00111100', '01100110', '11000011'],
+  ['0010000', '0111000', '1111100', '0010000', '0010001', '0000011', '0000111'],
+  ['11001100', '11001100', '00110011', '00110011', '11001100', '11001100', '00000000'],
+];
+export function knit(s) {
+  let cw = 16, ch = 13, cols = 0, rows = 0, x0 = 0, route = [], bands = [], jumper = null;
+  const colour = (r, q) => { // which yarn each stitch of the jumper uses
+    const near = (top, m) => r >= top && r < top + 7 && MOTIFS[m][r - top][mod(q, MOTIFS[m][0].length)] === '1';
+    const low = rows - 21;
+    if (near(5, 0)) return 1; if (r === 3 || r === 13) return 2; if (near(low, 1)) return 1; if (near(low + 9, 3)) return 3; if (r === low - 2 || r === low + 8 || r === low + 17) return 2;
+    return r > 15 && r < low - 3 && mod(r, 6) === 2 && mod(q + (mod(r, 12) === 2 ? 0 : 5), 10) === 0 ? 2 : 0;
+  };
+  return {
+    quiet: 0.82,
+    layout() {
+      const { W, H } = s; cw = s.small ? 12 : 17; ch = s.small ? 10 : 13.5; cols = Math.ceil(W / cw) + 1; x0 = (W - cols * cw) / 2;
+      const tops = s.marks.map((m) => m.mid + s.sy); rows = Math.floor((Math.max(H, tops[1] - 30)) / ch);
+      const m = s.small ? 9 : clamp((W - 1200) / 2 * 0.5, 22, 76); let side = 1; route = []; bands = [];
+      for (let k = 1; k < tops.length; k++) {
+        const top = tops[k] - 4 * ch, from = k === 1 ? null : tops[k - 1] + 5 * ch, pts = [], x = side > 0 ? W - m : m;
+        if (from) { pts.push([side > 0 ? W + 10 : -10, from - 6]); for (let y = from + 70; y < top - 60; y += 150) pts.push([x + Math.sin(y * 0.013 + k) * (s.small ? 5 : 20), y]); pts.push([side > 0 ? W + 10 : -10, top + 6]); route.push(walk(curve(pts, 14), 7)); }
+        bands.push({ top, k, side }); side = -side;
+      }
+    },
+    frame(c) {
+      const { W, H, sy, t } = s, tones = [s.ink(s.dark ? 0.17 : 0.2), s.acc(s.dark ? 0.85 : 0.8), s.ink(s.dark ? 0.44 : 0.42), s.col(2, 0.85)], sets = [[], [], [], []];
+      const R2 = s.small ? 5200 : 15000, pull = s.small ? 15 : 27;
+      const poke = (x, y) => { if (s.on < 0.02) return [x, y]; const dx = x - s.x, dy = y - s.y, d2 = dx * dx + dy * dy; if (d2 > R2 * 5) return [x, y]; const f = (pull * s.on * Math.exp(-d2 / R2)) / (Math.sqrt(d2) + 6); return [x + dx * f, y + dy * f]; };
+      const stitch = (x, y, tone) => { const a = poke(x - cw * 0.34, y - ch * 0.42), b = poke(x, y + ch * 0.42), d = poke(x + cw * 0.34, y - ch * 0.42); sets[tone].push(a[0], a[1], b[0], b[1], d[0], d[1]); };
+      // Unravel from the hem up, alternate rows running alternate ways.
+      const seenRows = H / ch, left = rows - smooth((sy - 10) / (H * 0.72)) * seenRows * 1.02 - Math.max(0, rows - seenRows) * smooth(sy / 90), whole = Math.floor(left), part = left - whole;
+      const thick = s.small ? 3.4 : 4.8;
+      const flush = (c) => { c.lineWidth = thick; sets.forEach((l, k) => { if (!l.length) return; c.strokeStyle = tones[k]; c.beginPath(); for (let n = 0; n < l.length; n += 6) { c.moveTo(l[n], l[n + 1]); c.lineTo(l[n + 2], l[n + 3]); c.lineTo(l[n + 4], l[n + 5]); } c.stroke(); l.length = 0; }); };
+      if (left > 0 && sy < rows * ch) { // the jumper is knitted once; only the stitches by the cursor are redrawn
+        const look = `${W} ${rows} ${tones}`, plain = s.on; if (!jumper || jumper.look !== look) {
+          const art = sheet(W * s.dpr, (rows * ch + 8) * s.dpr), g = art.getContext('2d'); g.scale(s.dpr, s.dpr); g.lineCap = 'round'; g.lineJoin = 'round'; s.on = 0;
+          for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) stitch(x0 + (q + 0.5) * cw, (r + 0.5) * ch, colour(r, q)); flush(g); s.on = plain; jumper = { art, look };
+        }
+        const full = Math.min(whole, rows), h = Math.min(full * ch + 1, rows * ch + 8); if (h > sy) c.drawImage(jumper.art, 0, sy * s.dpr, W * s.dpr, (h - sy) * s.dpr, 0, 0, W, h - sy);
+        if (whole < rows) { const y = (whole + 0.5) * ch - sy; for (let q = 0; q < cols; q++) if (!(whole % 2 ? q / cols > part : 1 - q / cols > part)) stitch(x0 + (q + 0.5) * cw, y, colour(whole, q)); flush(c); }
+        const reach = Math.sqrt(R2 * 4), r0 = Math.max(0, Math.floor((s.y + sy - reach) / ch)), r1 = Math.min(full, Math.ceil((s.y + sy + reach) / ch)), q0 = Math.max(0, Math.floor((s.x - reach - x0) / cw)), q1 = Math.min(cols, Math.ceil((s.x + reach - x0) / cw));
+        if (s.on > 0.02 && r1 > r0 && q1 > q0) {
+          const bx = x0 + q0 * cw, by = r0 * ch - sy, bw = (q1 - q0) * cw, bh = (r1 - r0) * ch;
+          c.save(); c.beginPath(); c.rect(bx, by, bw, bh); c.clip(); c.clearRect(bx, by, bw, bh);
+          for (let r = Math.max(0, r0 - 2); r < Math.min(full, r1 + 2); r++) for (let q = Math.max(0, q0 - 2); q < Math.min(cols, q1 + 2); q++) stitch(x0 + (q + 0.5) * cw, (r + 0.5) * ch - sy, colour(r, q));
+          flush(c); c.restore();
+        }
+      }
+      const yarn = (pts, tone, w) => { c.strokeStyle = tone; c.lineWidth = w; c.beginPath(); pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
+      const wiggle = (pts) => pts.map((d) => { const [x, y] = poke(d.x - d.dy * Math.sin(d.a * 0.34) * 3.4, d.y - sy + d.dx * Math.sin(d.a * 0.34) * 3.4); return [x, y]; });
+      if (left < rows && left > 0) { // the end being pulled, falling to the next band
+        const ex = x0 + (whole % 2 ? part : 1 - part) * cols * cw, ey = (whole + 1) * ch, to = bands[0], tx = W / 2, ty = to.top, sag = 60 + Math.sin(t * 2) * 6 + s.vel * 0.02, pts = [];
+        for (let u = 0; u <= 1.001; u += 0.02) { const v = 1 - u; pts.push([v * v * v * ex + 3 * v * v * u * (ex + 20) + 3 * v * u * u * (tx - 200) + u * u * u * tx, v * v * v * ey + 3 * v * v * u * (ey + sag + 60) + 3 * v * u * u * (ty - 30) + u * u * u * ty]); }
+        yarn(wiggle(walk(pts, 7)), s.acc(0.95), thick);
+      }
+      for (const b of bands) { // a fresh band at every section, knitted as it comes into view
+        const y0 = b.top - sy; if (y0 > H + 20 || y0 < -12 * ch) continue;
+        const done = smooth((H * 0.98 - y0) / (H * 0.42)) * cols * 9, art = MOTIFS[b.k - 1];
+        for (let r = 0; r < 9; r++) for (let q = 0; q < cols; q++) { const n = r * cols + (r % 2 === (b.side > 0 ? 0 : 1) ? q : cols - q); if (n > done) continue; stitch(x0 + (q + 0.5) * cw, y0 + (r + 0.5) * ch, r === 0 || r === 8 ? 2 : art[r - 1][mod(q, art[0].length)] === '1' ? (b.k % 2 ? 1 : 3) : 0); }
+      }
+      const reach = s.still ? 0 : sy + H * 0.86;
+      for (const pts of route) { const list = pts.filter((d) => d.y > sy - 30 && d.y < Math.min(reach, sy + H + 30)); if (list.length > 2) yarn(wiggle(list), s.acc(0.9), thick); }
+      flush(c);
+      return left > 0 && left < rows;
+    },
+  };
+}
 
 // ─── 20 · Paithani loom ─────────────────────────────────────────────
 // The page is cloth on a loom. What you have read is woven, with a zari border
@@ -99,44 +173,6 @@ export function rangoli(s) {
       if (s.on > 0.4 && Math.hypot(s.x - px, s.y + sy - py) > 5) { // pour, mirrored
         if (px > -50) { hue += 0.02; const n = near ? near.fold : 1, x0 = near ? near.x : 0, y0 = near ? near.y : 0; for (let m = 0, long = Math.min(9, Math.hypot(s.x - px, s.y + sy - py) / 3.2); m < long; m++) { const f = Math.random(), x = mix(px, s.x, f) - x0, y = mix(py, s.y + sy, f) - y0; for (let k = 0; k < n; k++) { const a = (k / n) * TAU, cs = Math.cos(a), sn = Math.sin(a); dust.push({ x: x0 + x * cs - y * sn + (Math.random() - 0.5) * 5, y: y0 + x * sn + y * cs + (Math.random() - 0.5) * 5, vx: 0, vy: 0, tone: Math.floor(hue) % 5, t: 0, r: 1 + Math.random() * 1.5 }); } } } px = s.x; py = s.y + sy; }
       if (dust.length > 3000) dust.splice(0, dust.length - 3000); let keep = 0; for (const d of dust) { d.t += dt; if (d.t > 6.5) continue; dust[keep++] = d; if (d.vx || d.vy) { d.vx *= 0.93; d.vy *= 0.93; d.x += d.vx * dt; d.y += d.vy * dt; } const y = d.y - sy; if (y < -5 || y > H + 5) continue; c.globalAlpha = clamp((6.5 - d.t) / 2.5) * 0.85; c.fillStyle = s.col(d.tone, 1); c.fillRect(d.x, y, d.r, d.r); } dust.length = keep; c.globalAlpha = 1;
-      return true;
-    },
-  };
-}
-
-// ─── 23 · Orrery ────────────────────────────────────────────────────
-// A brass model of the solar system, except the planets are the projects.
-// Scrolling winds it, hovering a planet names it, a click gives it a spin.
-export function orrery(s) {
-  const all = AK_DATA.projects.map((p, k) => ({ name: p.title, k, a: hash(k, 1) * TAU, size: 6 + hash(k, 2) * 8, kind: [0, 2, 1, 3, 4, 1, 0, 3, 2, 4, 1, 3][k % 12], on: 0, x: 0, y: 0 })), n = all.length;
-  let wind = 0, kick = 0, cur = null; const stars = Array.from({ length: 130 }, (_, k) => [hash(k, 21), hash(k, 22), hash(k, 23)]);
-  const gear = (c, x, y, r, teeth, turn, tilt) => { c.beginPath(); for (let k = 0; k < teeth * 4; k++) { const a = turn + (k / (teeth * 4)) * TAU, d = k % 4 < 2 ? r : r * 0.86; c[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * d, y + Math.sin(a) * d * tilt); } c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.ellipse(x, y, r * 0.62, r * 0.62 * tilt, 0, 0, TAU); for (let k = 0; k < 5; k++) { const a = turn + (k / 5) * TAU; c.moveTo(x, y); c.lineTo(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62 * tilt); } c.stroke(); };
-  return {
-    quiet: 0.88, veil: 0.9, steps: 4,
-    press() { kick = 1; },
-    frame(c) {
-      const { W, H, t, dt } = s, want = stage(s, s.small
-        ? [[W * 0.5, H * 0.52, W * 0.66, 0.9], [W * 0.84, H * 0.45, W * 0.6, 0.42], [W * 0.5, H * 0.6, W * 0.72, 0.5], [W * 0.86, H * 0.42, W * 0.6, 0.42], [W * 0.5, H * 0.7, W * 0.75, 0.5], [W * 0.78, H * 0.2, W * 0.48, 0.42]]
-        : [s.tight ? [W * 0.5, H * 0.52, W * 0.66, 0.9] : [W * 0.35, H * 0.87, W * 0.5, 0.34], [W * 0.8, H * 0.68, W * 0.32, 0.4], [W * 0.5, H * 0.6, W * 0.56, 0.5], [W * 0.8, H * 0.72, W * 0.34, 0.4], [W * 0.78, H * 0.6, W * 0.4, 0.44], [W * 0.78, H * 0.27, W * 0.27, 0.36]]);
-      cur = !cur || s.still ? want : cur.map((v, k) => ease(v, want[k], 5, dt)); const [x0, y0, R, tilt] = cur, lean = -0.13, cs = Math.cos(lean), sn = Math.sin(lean); kick = ease(kick, 0, 0.8, dt); wind += dt * (0.1 + kick * 2.6) + s.dy * 0.0011;
-      const spot = (a, r) => { const u = Math.cos(a) * r, v = Math.sin(a) * r * tilt; return [x0 + u * cs - v * sn, y0 + u * sn + v * cs]; }, brass = s.dark ? (a) => `rgba(224,178,98,${a})` : (a) => `rgba(150,98,28,${a})`, z = s.small ? 0.72 : 1;
-      c.fillStyle = s.ink(0.5); for (const [u, v, r] of stars) { const y = mod(v * H * 1.3 - s.sy * 0.06 * (0.4 + r), H * 1.3) - 20; c.globalAlpha = 0.25 + 0.45 * Math.abs(Math.sin(t * 0.6 + r * 40)); c.fillRect(u * W, y, 1 + r * 1.1, 1 + r * 1.1); } c.globalAlpha = 1;
-      // Who is under the cursor; with no cursor, each planet is introduced in turn.
-      let pick = null, best = 64; for (const p of all) { const r = R * (0.2 + 0.8 * ((p.k + 0.4) / n)), a = p.a + wind * (1.5 / (0.5 + p.k * 0.2)); [p.x, p.y] = spot(a, r); p.r = r; p.turn = a; p.near = Math.sin(a); const d = Math.hypot(p.x - s.x, p.y - s.y); if (s.on > 0.3 && !s.touch && d < best) { best = d; pick = p; } }
-      if (!pick && (s.on < 0.3 || s.touch)) { const seen = all.filter((p) => p.x > 60 && p.x < W - 60 && p.y > 80 && p.y < H - 40 && !s.text.some((b) => inside(b, p.x, p.y, 12)) && !(s.photo && inside(s.photo, p.x, p.y, 10))); pick = seen[Math.floor(t / 2.4) % Math.max(1, seen.length)] || null; }
-      for (const p of all) { p.on = s.still ? (p === pick ? 1 : 0) : ease(p.on, p === pick ? 1 : 0, 9, dt); c.strokeStyle = p.on > 0.03 ? s.col(p.k, 0.25 + p.on * 0.7) : brass(s.dark ? 0.24 : 0.3); c.lineWidth = 1 + p.on * 1.4; c.beginPath(); c.ellipse(x0, y0, p.r, p.r * tilt, lean, 0, TAU); c.stroke(); }
-      // Outer ring: a scale, with a brass pointer for how far down the page you are.
-      const rim = R * 1.06; c.strokeStyle = brass(0.5); c.lineWidth = 1.2; c.beginPath(); c.ellipse(x0, y0, rim, rim * tilt, lean, 0, TAU); for (let k = 0; k < 120; k++) { const a = (k / 120) * TAU, [x1, y1] = spot(a, rim), [x2, y2] = spot(a, rim * (k % 10 ? 1.014 : 1.035)); c.moveTo(x1, y1); c.lineTo(x2, y2); } c.stroke(); const [mx, my] = spot(-2.6 + s.page * 5.4, rim); c.fillStyle = s.acc(1); c.beginPath(); c.arc(mx, my, 5 * z, 0, TAU); c.fill();
-      const draw = (p) => {
-        c.strokeStyle = brass(0.3 + p.on * 0.6); c.lineWidth = 1.3 + p.on; c.beginPath(); c.moveTo(x0, y0); c.lineTo(p.x, p.y); c.stroke(); const r = p.size * z * (1 + p.on * 0.65) * (1 + p.near * 0.12), away = Math.atan2(p.y - y0, p.x - x0); c.strokeStyle = s.bg(1); c.lineWidth = 3; c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.stroke();
-        c.save(); c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fillStyle = s.col(p.k, 1); c.fill(); c.clip(); if (p.kind === 1) { c.fillStyle = 'rgba(255,255,255,.34)'; for (const q of [-0.5, 0.05, 0.55]) c.fillRect(p.x - r, p.y + q * r, r * 2, r * 0.2); } else if (p.kind === 3) { c.fillStyle = 'rgba(0,0,0,.2)'; for (const [u, v, q] of [[-0.3, -0.2, 0.28], [0.34, 0.24, 0.2], [0.1, -0.56, 0.15]]) { c.beginPath(); c.arc(p.x + u * r, p.y + v * r, q * r, 0, TAU); c.fill(); } } c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.arc(p.x + Math.cos(away) * r * 0.85, p.y + Math.sin(away) * r * 0.85, r, 0, TAU); c.fill(); c.restore();
-        if (p.kind === 2) { c.strokeStyle = s.col(p.k + 1, 0.95); c.lineWidth = 2.2 * z; c.beginPath(); c.ellipse(p.x, p.y, r * 1.85, r * 0.55, -0.35, -0.35, Math.PI + 0.35); c.stroke(); } if (p.kind === 4) { const a = t * 1.6 + p.k; c.fillStyle = s.ink(0.85); c.beginPath(); c.arc(p.x + Math.cos(a) * r * 1.9, p.y + Math.sin(a) * r * 0.9, 2.2 * z, 0, TAU); c.fill(); }
-        if (p.on > 0.05) { c.globalAlpha = p.on; c.font = `700 ${s.small ? 12 : 15}px ${s.head}`; const w = c.measureText(p.name).width + 20, flip = p.x + r + w + 20 > W, lx = flip ? p.x - r - w - 12 : p.x + r + 12, h = s.small ? 22 : 28; c.fillStyle = s.bg(1, 0.09); c.strokeStyle = s.col(p.k, 1); c.lineWidth = 1.5; c.beginPath(); c.roundRect(lx, p.y - h / 2, w, h, h / 2); c.fill(); c.stroke(); c.fillStyle = s.ink(0.95); c.fillText(p.name, lx + 10, p.y + (s.small ? 4 : 5)); c.globalAlpha = 1; }
-      };
-      all.forEach((p) => { if (p.near < 0) draw(p); });
-      const g = R * 0.1; c.fillStyle = s.dark ? '#2a2114' : '#ecd9b2'; c.strokeStyle = brass(0.95); c.lineWidth = 1.4; gear(c, x0 + g * 1.5, y0 + g * 0.5, g * 0.8, 14, -wind * 2.2, tilt + 0.15); gear(c, x0 - g * 1.2, y0 + g * 0.55, g * 0.6, 10, -wind * 3, tilt + 0.15); gear(c, x0, y0 + g * 0.16, g * 1.1, 22, wind * 1.4, tilt + 0.15);
-      const glow = c.createRadialGradient(x0, y0 - g * 0.5, 0, x0, y0 - g * 0.5, g * 2.6); glow.addColorStop(0, s.acc(0.5 + kick * 0.3)); glow.addColorStop(1, s.acc(0)); c.fillStyle = glow; c.beginPath(); c.arc(x0, y0 - g * 0.5, g * 2.6, 0, TAU); c.fill(); c.fillStyle = s.acc(1); c.beginPath(); c.arc(x0, y0 - g * 0.5, g * 0.56, 0, TAU); c.fill(); c.strokeStyle = s.acc(0.9); c.lineWidth = 2; c.beginPath(); for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU + wind * 0.5, q = k % 2 ? 0.92 : 0.8; c.moveTo(x0 + Math.cos(a) * g * 0.68, y0 - g * 0.5 + Math.sin(a) * g * 0.68); c.lineTo(x0 + Math.cos(a) * g * q, y0 - g * 0.5 + Math.sin(a) * g * q); } c.stroke();
-      all.forEach((p) => { if (p.near >= 0) draw(p); });
       return true;
     },
   };
